@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>Konsep Kiosk WE x Dusun Bambu</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#194E76;--forest:#314635;--moss:#5A975E;--sun:#F3D03E;--orange:#F18B33;--red:#D83E39;--ink:#414042;--sky:#73CDEE;--sand:#E9F6FC;--gold:#C0B77E;
+ --rainbow:#F38786 0 20%,#F6BC93 20% 40%,#FCE47E 40% 60%,#5A975E 60% 80%,#73CDEE 80% 100%}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1600px;height:1000px;font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,#F4FAFD,#E3F2FA);overflow:hidden;position:relative}
+h1{position:absolute;left:56px;top:40px;font-size:34px;letter-spacing:-.8px;line-height:1.1}
+h1 small{display:block;font-size:13px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:var(--navy);margin-bottom:8px}
+.lbl{font-size:11px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:var(--navy)}
+/* ---------- muka kiosk ---------- */
+.face{position:absolute;overflow:hidden;background:#fff}
+.front{width:380px;height:640px;border-radius:26px 26px 10px 10px;display:flex;flex-direction:column}
+.cap{height:46px;background:var(--navy);flex:none;position:relative}
+.cap i{position:absolute;left:50%;top:15px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#0c2a40;box-shadow:0 0 0 4px #2a6594}
+.scr{flex:none;margin:0;padding:14px 16px 16px;background:var(--navy)}
+.scr img{display:block;width:100%;border-radius:8px;border:5px solid #0c2a40}
+.bd{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;padding-top:18px;background:linear-gradient(180deg,#fff 55%,var(--sand))}
+.bd .db{width:150px}
+.bd .ps{font-size:10px;font-weight:600;letter-spacing:4px;color:var(--navy);margin-top:6px}
+.bd .pill{margin-top:16px;background:var(--sun);font-size:12px;font-weight:700;padding:6px 16px;border-radius:999px}
+.bd .slot{margin-top:8px;width:230px;height:18px;border-radius:9px;background:#22303a;box-shadow:inset 0 3px 6px rgba(0,0,0,.6),0 0 0 4px #dfe7ec}
+.bd .scene{position:absolute;left:6%;right:6%;bottom:6px;width:88%}
+.rb{height:14px;flex:none;background:linear-gradient(90deg,var(--rainbow))}
+.base{height:50px;flex:none;background:var(--navy)}
+.side{width:300px;height:640px;border-radius:10px;display:flex;flex-direction:column;background:#fff}
+.side .cap,.side .scrz{background:var(--navy)}
+.side .scrz{height:calc(380px*.625*.92 + 30px - 6px);flex:none;display:grid;place-items:center}
+.side .scrz img{width:150px;filter:brightness(0) invert(1);opacity:.95}
+.side .bd2{flex:1;position:relative;background:linear-gradient(180deg,#fff 40%,var(--sand));overflow:hidden}
+.side .cl{position:absolute;left:-10%;top:10px;width:120%;opacity:.9}
+.side .mt{position:absolute;left:50%;bottom:4px;width:230px;margin-left:-124px}
+.topf{width:380px;height:300px;background:#123d5e;border-radius:26px 26px 0 0}
+/* ---------- tampak 3D ---------- */
+.stage{position:absolute;left:150px;top:190px;width:560px;height:700px;perspective:1900px}
+.box{position:absolute;left:60px;top:20px;width:380px;height:640px;transform-style:preserve-3d;transform:rotateX(-7deg) rotateY(-31deg)}
+.box .front{left:0;top:0;transform:translateZ(150px)}
+.box .side{left:40px;top:0;transform:rotateY(90deg) translateZ(190px)}
+.box .topf{left:0;top:170px;transform:rotateX(90deg) translateZ(320px)}
+.floor{position:absolute;left:40px;top:690px;width:520px;height:60px;border-radius:50%;background:radial-gradient(closest-side,rgba(25,78,118,.28),transparent);filter:blur(6px)}
+/* ---------- tampak datar ---------- */
+.elev{position:absolute;top:140px;transform-origin:top left;transform:scale(.56)}
+.e1{left:810px}.e2{left:1070px}
+.cap1{position:absolute;top:516px;font-size:12px;font-weight:600;color:var(--ink)}
+/* ---------- catatan ---------- */
+.notes{position:absolute;left:810px;top:570px;width:740px;display:grid;grid-template-columns:1fr 1fr;gap:18px 30px}
+.notes h3{font-size:15px;margin-bottom:6px}
+.notes p,.notes li{font-size:12.5px;line-height:1.5;color:#5a5f63}
+.notes ul{padding-left:16px}
+.chips{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.chips i{width:44px;height:44px;border-radius:10px;display:grid;place-items:end center;font-style:normal;font-size:7.5px;font-weight:600;color:#fff;padding-bottom:3px;border:1px solid rgba(0,0,0,.08)}
+.asli{position:absolute;right:56px;top:36px;display:flex;align-items:center;gap:12px;font-size:11.5px;color:#5a5f63;text-align:right}
+.asli img{width:86px;height:86px;border-radius:12px;border:1px solid #d5e2ea;object-fit:cover}
+.rbb{position:absolute;left:0;right:0;bottom:0;height:10px;background:linear-gradient(90deg,var(--rainbow))}
+</style></head>
+<body>
+<h1><small>Konsep branding kiosk photobooth</small>WE Photo Studio &times; Dusun Bambu</h1>
+<div class="asli"><span>Model asal<br><b>Printzuil_nieuw.skp</b><br>(polos, logo "blndr")</span><img src="aset/model-asli.png" alt=""></div>
+
+<div class="stage">
+  <div class="box">
+    <div class="face topf"></div>
+    <div class="face side" id="s1">
+      <div class="cap"></div><div class="scrz"><img src="aset/logo.png" alt=""></div>
+      <div class="bd2"><img class="cl" src="aset/clouds.png" alt=""><img class="mt" src="aset/mounty.png" alt=""></div>
+      <div class="rb"></div><div class="base"></div>
+    </div>
+    <div class="face front" id="f1">
+      <div class="cap"><i></i></div>
+      <div class="scr"><img src="aset/layar.png" alt=""></div>
+      <div class="bd"><img class="db" src="aset/dusun-bambu.png" alt=""><span class="ps">PHOTO STUDIO</span>
+        <span class="pill">Ambil cetakan di sini</span><span class="slot"></span><img class="scene" src="aset/scene.png" alt=""></div>
+      <div class="rb"></div><div class="base"></div>
+    </div>
+  </div>
+  <div class="floor"></div>
+</div>
+
+<div class="elev e1"><div class="face front" id="f2" style="position:relative"></div></div>
+<div class="elev e2"><div class="face side" id="s2" style="position:relative"></div></div>
+<span class="cap1" style="left:810px">Tampak depan</span><span class="cap1" style="left:1070px">Tampak samping (kiri dan kanan sama)</span>
+
+<div class="notes">
+  <div><h3>Warna dan bahan</h3>
+    <ul><li>Kap atas, bingkai layar, alas: biru tua WE, doff.</li><li>Badan: putih dengan gradasi biru langit ke bawah.</li><li>Pita pelangi pastel melingkari badan tepat di atas alas.</li><li>Tulisan "dusun bambu": emas, potong stiker atau cetak.</li></ul>
+    <div class="chips"><i style="background:#194E76">194E76</i><i style="background:#FFFFFF;color:#414042">FFFFFF</i><i style="background:#E9F6FC;color:#414042">E9F6FC</i><i style="background:#F3D03E;color:#414042">F3D03E</i><i style="background:#5A975E">5A975E</i><i style="background:#C0B77E">C0B77E</i></div></div>
+  <div><h3>Isi tiap sisi</h3>
+    <ul><li><b>Depan:</b> layar aplikasi, logo Dusun Bambu, penanda kuning dan celah cetak, pemandangan maskot dengan logo WE.</li><li><b>Samping:</b> logo WE putih di bidang biru, Mounty dengan pelanginya, awan.</li><li><b>Atas:</b> polos biru tua, lubang kamera di tepi depan.</li></ul></div>
+  <div><h3>Yang perlu dicocokkan dengan model</h3>
+    <p>Ukuran, letak layar, letak celah cetak, dan lubang kamera di gambar ini perkiraan dari pratinjau model. Angka pastinya perlu dibaca dari file SketchUp.</p></div>
+  <div><h3>Berkas tempel</h3>
+    <p>Gambar untuk tiap sisi ada di folder <b>kiosk/tekstur/</b>, siap ditempel sebagai tekstur di SketchUp atau dikirim ke percetakan stiker.</p></div>
+</div>
+<div class="rbb"></div>
+<script>document.getElementById('f2').innerHTML=document.getElementById('f1').innerHTML;document.getElementById('s2').innerHTML=document.getElementById('s1').innerHTML;</script>
+</body></html>

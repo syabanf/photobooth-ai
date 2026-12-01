@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>WE Photo Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* palet resmi WE (Logo & Color Palette): 194E76 314635 F3D03E F18B33 D83E39 414042 / 73CDEE 5A975E FCE47E F6BC93 F38786 FFFFFF */
+  --navy:#194E76; --forest:#314635; --moss:#5A975E; --sun:#F3D03E; --orange:#F18B33; --copper:#D83E39; --copper-d:#AD2E2A;
+  --ink:#414042; --sky:#73CDEE; --sun-l:#FCE47E; --peach:#F6BC93; --pink:#F38786; --paper:#FFFFFF; --ivory:#FFFFFF;
+  --sand:#E9F6FC; --line:#DCE8EE; --mute:#77787A;
+  --rainbow:#F38786 0 20%,#F6BC93 20% 40%,#FCE47E 40% 60%,#5A975E 60% 80%,#73CDEE 80% 100%;
+  --display:"Poppins","Trebuchet MS",system-ui,sans-serif;
+  --body:"Poppins",system-ui,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--body);color:var(--ink);background:#121814;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+#stage{position:absolute;left:50%;top:0;width:1280px;height:800px;transform-origin:top center;background:var(--ivory);overflow:hidden}
+.screen{position:absolute;inset:0;display:none;grid-template-rows:72px minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.screen.active{display:grid}
+
+.top{display:flex;align-items:center;gap:24px;padding:0 36px;background:var(--ivory);position:relative}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--rainbow))}
+.brand{display:flex;align-items:center}.brand img{height:40px;display:block}
+.brand{font-family:var(--display);font-size:21px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+.brand i{font-style:normal;font-family:var(--body);font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:var(--mute);margin-left:10px;font-weight:500}
+.back{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:18px;background:var(--paper)}
+.grow{flex:1}
+.steps{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:500;color:var(--mute)}
+.steps span{display:flex;align-items:center;gap:8px;padding:0 8px;white-space:nowrap}
+.steps span+span::before{content:"";width:18px;height:1px;background:var(--line);margin-right:8px}
+.steps i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);font-size:11px}
+.steps .on{color:var(--ink);font-weight:600} .steps .on i{background:var(--sun);border-color:var(--sun);color:var(--ink);font-weight:700}
+.steps .ok i{background:var(--sand);color:var(--moss)}
+.timer{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:7px 14px;background:var(--paper)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 30px;border-radius:999px;font-weight:700;font-size:16px;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(3px)}
+.btn.pri{background:var(--copper);color:#fff;box-shadow:0 4px 0 var(--copper-d)} .btn.pri:active{box-shadow:0 1px 0 var(--copper-d)}
+.btn.dark{background:var(--navy);color:#fff;box-shadow:0 4px 0 #103653} .btn.dark:active{box-shadow:0 1px 0 #103653}
+.btn.out{border:1px solid var(--ink);background:transparent}
+.btn.lite{border:1px solid rgba(255,255,255,.7);color:#fff}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.35;pointer-events:none}
+.eyebrow{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;font-weight:600;color:var(--mute)}
+h2.t{font-family:var(--display);font-weight:700;font-size:32px;line-height:1.12;letter-spacing:-.6px}
+.sub{color:var(--mute);font-size:15px;line-height:1.5}
+.note{font-size:13px;color:var(--mute);line-height:1.5}
+.scroll{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+
+/* foto */
+.ph{aspect-ratio:3/2;overflow:hidden;position:relative;background:var(--sand)}
+.ph>svg{display:block;width:100%;height:100%}
+.ph .bgi,.ph .cut{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph .cut.flip{transform:scaleX(-1)}
+.ph .bgi:not([src]){visibility:hidden}
+.ph.load{background:linear-gradient(100deg,var(--sand) 30%,#f6efe0 50%,var(--sand) 70%) 0 0/300% 100%;animation:shim 1.2s linear infinite}
+@keyframes shim{to{background-position:-150% 0}}
+.ph .wm{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-family:var(--display);font-weight:700;font-size:11cqw;letter-spacing:.06em;color:rgba(255,255,255,.42);text-shadow:0 1px 6px rgba(0,0,0,.25);transform:rotate(-18deg)}
+.ph{container-type:inline-size}
+.frame{background:#fff;padding:12px 12px 0;box-shadow:0 14px 40px rgba(30,40,30,.18)}
+.frame .cap{display:flex;justify-content:space-between;align-items:baseline;padding:10px 4px 12px;font-size:11px;color:var(--mute)}
+.frame .cap b{font-family:var(--display);font-weight:700;font-size:15px;color:var(--ink)}
+
+
+/* 2 temukan foto */
+.cari{display:grid;grid-template-columns:430px minmax(0,1fr);min-height:0}
+.spot{padding:26px 30px 22px 48px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--line);min-height:0}
+.spot h2.t{font-size:27px}
+.spotcard{background:#fff;padding:10px 10px 0;box-shadow:0 14px 36px rgba(30,40,30,.16);transform:rotate(-1.2deg);position:relative;margin:4px 0}
+.spotcard .wait{display:grid;place-items:center;color:var(--mute);font-size:14px}
+.spotbar{height:4px;background:var(--sand);margin-top:8px;border-radius:9px;overflow:hidden}
+.spotbar i{display:block;height:100%;width:0;background:var(--copper)}
+.spotbar i.run{animation:fill 3.5s linear forwards}
+.spotcard.hold .spotbar i{animation:none;width:100%;background:var(--forest)}
+@keyframes fill{to{width:100%}}
+.spotmeta{display:flex;justify-content:space-between;align-items:baseline;padding:8px 4px 10px;font-weight:700;font-size:15px}
+.spotmeta small{font-weight:500;color:var(--mute);font-size:13px}
+#spotNew{display:none;position:absolute;right:-12px;top:-12px;z-index:2;background:var(--sun);font-weight:700;font-family:var(--display);font-size:14px;padding:6px 14px;border-radius:999px;transform:rotate(7deg);box-shadow:0 3px 0 rgba(31,37,31,.2)}
+.spotnav{display:flex;gap:10px}
+.spotnav button{flex:1;height:42px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font-weight:600;font-size:14px}
+.camrow{display:flex;align-items:center;gap:10px;margin-top:auto}
+#liveTile{width:78px;aspect-ratio:3/2;border-radius:8px;overflow:hidden;display:none;flex:none;background:#000}
+#liveTile video{width:100%;height:100%;object-fit:cover;display:block}
+.wall{display:flex;flex-direction:column;justify-content:center;gap:14px;overflow:hidden;background:var(--sand) url(img/brand/clouds.png) no-repeat 50% 4%/70%;min-height:0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.track{display:flex;width:max-content;padding:10px 0;will-change:transform}
+.wall{position:relative;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.wall.drag{cursor:grabbing}
+.wall img{pointer-events:none;-webkit-user-drag:none}
+.wall.bebas{display:block}
+.plane{position:absolute;left:0;top:0;display:grid;place-items:center;will-change:transform}
+.plane .pol{width:262px;margin:0}
+.cari{position:relative}
+.wallmode{position:absolute;right:18px;bottom:16px;z-index:3;display:flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px;box-shadow:0 4px 14px rgba(30,60,80,.14)}
+.wallmode button{height:34px;padding:0 16px;border-radius:999px;font-size:13px;font-weight:600;color:var(--mute)}
+.wallmode button.on{background:var(--navy);color:#fff}
+.pol{flex:none;width:206px;margin-right:24px;background:#fff;padding:8px 8px 0;box-shadow:0 8px 20px rgba(30,40,30,.16);transform:rotate(var(--r));text-align:left;transition:transform .15s;position:relative}
+.pol:hover,.pol:active{transform:rotate(0) scale(1.06);z-index:2}
+.pol.sel{outline:4px solid var(--copper);outline-offset:2px}
+.pol span{display:block;padding:7px 2px 9px;font-size:12px;font-weight:600;color:var(--mute)}
+.camstat{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:8px 16px;white-space:nowrap}
+.camstat i{width:9px;height:9px;border-radius:50%;background:#B9B2A2}
+.camstat.on i{background:#2FA35B;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.caps{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:max-content;gap:18px;padding:3px}
+.capt{border-radius:16px;overflow:hidden;background:var(--paper);border:1px solid var(--line);text-align:left;transition:transform .12s,box-shadow .12s}
+.capt:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(30,58,43,.14)}
+.capt .nm{display:flex;justify-content:space-between;padding:10px 14px;font-size:14px;font-weight:600}
+.capt .nm small{color:var(--mute);font-weight:500}
+.capt.empty{border-style:dashed;background:transparent;pointer-events:none}
+.capt.empty .ph{background:transparent;display:grid;place-items:center;color:var(--mute);font-size:13px}
+.capt.live .ph video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.capt.live{border-color:var(--forest);pointer-events:none}
+.capt.live .nm{color:var(--moss)}
+
+/* 3 pilih area */
+.area{display:grid;grid-template-columns:1fr 400px;min-height:0}
+.area .l{background:var(--sand);padding:22px 40px;display:flex;flex-direction:column;gap:14px;min-height:0}
+.area .big{flex:1;min-height:0;display:grid;place-items:center;position:relative}
+.area .big .frame{height:100%;aspect-ratio:600/440;max-width:100%;position:relative}
+.ai{position:absolute;inset:12px 12px 52px;display:none;place-content:center;gap:14px;text-align:center;color:#fff;background:rgba(18,26,20,.72);backdrop-filter:blur(8px);font-weight:600;z-index:2}
+.ai.on{display:grid}
+.ai b{font-family:var(--display);font-size:26px;font-weight:700}
+.ai .bar{width:260px;height:6px;border-radius:9px;background:rgba(255,255,255,.25);overflow:hidden;margin:auto}
+.ai .bar i{display:block;height:100%;width:40%;background:var(--sun);border-radius:9px;animation:slide 1s ease-in-out infinite alternate}
+@keyframes slide{from{margin-left:0}to{margin-left:60%}}
+/* ---------- tampilan potret (kiosk berdiri): panggung 800x1280 ----------
+   Aktif otomatis bila layar lebih tinggi daripada lebar, atau lewat ?mode=portrait / ?mode=landscape */
+body.portrait #stage{width:800px;height:1280px}
+body.portrait .top{padding:0 24px;gap:14px}
+body.portrait .brand i{display:none}
+body.portrait .steps{font-size:12px;gap:2px}
+body.portrait .steps span{padding:0 5px;gap:6px}
+body.portrait .cari{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+body.portrait .spot{display:grid;grid-template-columns:390px minmax(0,1fr);grid-template-areas:"card head" "card yes" "card nav" "card cam";column-gap:28px;row-gap:12px;align-content:center;padding:26px 32px;border-right:0;border-bottom:1px solid var(--line)}
+body.portrait .spot>div:first-child{grid-area:head}
+body.portrait .spotcard{grid-area:card;align-self:center;margin:0}
+body.portrait #spotYes{grid-area:yes}
+body.portrait .spotnav{grid-area:nav}
+body.portrait .camrow{grid-area:cam;margin-top:0;flex-wrap:wrap}
+body.portrait .wall{gap:26px}
+body.portrait .pol{width:250px}
+body.portrait .area{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.2fr) minmax(0,1fr)}
+body.portrait .area .l{padding:22px 32px 16px}
+body.portrait .area .panel{border-left:0;border-top:1px solid var(--line);padding:20px 32px 24px}
+body.portrait .areas{grid-template-columns:repeat(3,1fr)}
+body.portrait .pay{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:start;padding:28px 40px;gap:22px}
+body.portrait .picked .ph{width:132px}
+body.portrait .cetak{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+body.portrait .cetak .l{border-right:0;border-bottom:1px solid var(--line)}
+body.portrait .cetak .l .frame{width:660px;top:45%}
+body.portrait .cetak .r{padding:24px 40px 30px}
+body.portrait .cetak .r .soft{flex-direction:row;align-items:center}
+body.portrait .cetak .r>div:last-child{flex-direction:row}
+body.portrait .lightbox{padding:90px 26px 30px}
+body.portrait .lightbox .lbp,body.portrait .lightbox .lbn{top:auto;bottom:22px}
+/* tanda Preview: kecil, satu saja, di tengah foto */
+.ph .wm{font-size:4.2cqw;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.72);text-shadow:0 1px 5px rgba(0,0,0,.45);transform:rotate(-10deg)}
+/* animasi tunggu hasil foto */
+.ai{inset:0;border-radius:6px;justify-items:center;overflow:hidden;gap:10px;background:linear-gradient(120deg,rgba(25,78,118,.8),rgba(49,70,53,.74));backdrop-filter:blur(12px)}
+.ai .sweep{position:absolute;inset:-40% -60%;background:linear-gradient(100deg,transparent 42%,rgba(255,255,255,.3) 50%,transparent 58%);animation:sweep 2.2s linear infinite}
+@keyframes sweep{from{transform:translateX(-45%)}to{transform:translateX(45%)}}
+.ai .orb{position:relative;width:196px;height:196px;display:grid;place-items:center}
+.ai .ring{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#F38786,#F6BC93,#FCE47E,#5A975E,#73CDEE,#F38786);animation:spin 2.6s linear infinite;-webkit-mask:radial-gradient(circle,transparent 63%,#000 64%);mask:radial-gradient(circle,transparent 63%,#000 64%)}
+.ai .orb img{width:150px;position:relative;animation:bob .9s ease-in-out infinite alternate}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes bob{from{transform:translateY(7px) rotate(-4deg)}to{transform:translateY(-11px) rotate(4deg)}}
+.ai .st{position:absolute;color:#FCE47E;font-size:26px;line-height:1;text-shadow:0 0 14px rgba(252,228,126,.95);animation:tw 1.5s ease-in-out infinite}
+@keyframes tw{0%,100%{transform:scale(.15) rotate(0);opacity:0}50%{transform:scale(1.2) rotate(45deg);opacity:1}}
+.ai .s1{left:11%;top:16%}.ai .s2{left:82%;top:12%;font-size:36px;animation-delay:.3s}.ai .s3{left:20%;top:70%;font-size:20px;animation-delay:.6s}
+.ai .s4{left:74%;top:72%;animation-delay:.9s}.ai .s5{left:48%;top:8%;font-size:18px;animation-delay:.45s}.ai .s6{left:6%;top:44%;font-size:32px;animation-delay:1.1s}
+.ai .s7{left:90%;top:44%;font-size:22px;animation-delay:.75s}.ai .s8{left:60%;top:86%;font-size:30px;animation-delay:.15s}
+.ai b,.ai span#aiTxt,.ai .bar{position:relative}
+.ai .bar{width:300px;height:8px}.ai .bar i{background:linear-gradient(90deg,#F38786,#F6BC93,#FCE47E,#73CDEE)}
+.aitag{display:none;position:absolute;left:50%;top:26px;transform:translateX(-50%);z-index:1;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;background:rgba(18,26,20,.7);color:#fff;white-space:nowrap}
+.aitag.ok{background:var(--sun);color:var(--ink)}
+.orig{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--mute)}
+.orig .ph{width:108px;border-radius:8px;flex:none;border:1px solid var(--line)}
+.panel{padding:24px 28px;display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--line);min-height:0}
+.panel h3{font-family:var(--display);font-weight:700;font-size:26px;line-height:1.12;letter-spacing:-.3px}
+.areas{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:12px;flex:1;min-height:0;padding:3px 6px 3px 3px}
+.ar{border-radius:14px;overflow:hidden;background:var(--paper);border:1px solid var(--line);outline:3px solid transparent;position:relative;text-align:left}
+.ar.view{outline-color:var(--forest)}
+.ar .nm{padding:8px 10px;gap:6px;white-space:nowrap;font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.ar .pk{height:24px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--line);color:var(--mute);display:inline-flex;align-items:center}
+.ar .pk.on{background:var(--copper);border-color:var(--copper);color:#fff}
+.price{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--mute)}
+.price b{white-space:nowrap;font-family:var(--display);font-size:28px;font-weight:700;color:var(--ink)}
+
+/* 4 bayar */
+.pay{display:grid;grid-template-columns:1fr 400px;gap:28px;padding:32px 72px;min-height:0}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:30px}
+.picked{display:flex;gap:12px;margin-top:18px}
+.picked .ph{width:150px;border-radius:10px}
+.field{margin-top:22px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:7px}
+.field input{width:100%;height:50px;border:1px solid var(--line);border-radius:12px;padding:0 16px;font:inherit;background:var(--ivory)}
+.field input:focus{outline:2px solid var(--moss);outline-offset:1px}
+.addon{display:flex;align-items:center;gap:14px;padding:15px 0;border-top:1px solid var(--line);font-size:15px;font-weight:500;margin-top:24px}
+.addon input{width:20px;height:20px;accent-color:var(--forest)}
+.addon span{margin-left:auto;color:var(--mute)}
+.sum .rowl{display:flex;justify-content:space-between;font-size:15px;margin-top:12px}
+.sum .tot{border-top:1px solid var(--line);margin-top:16px;padding-top:16px;font-weight:600}
+.sum .tot b{font-family:var(--display);font-size:28px;font-weight:700;color:var(--copper)}
+.qr{width:200px;margin:22px auto 12px;display:block;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.sum small{display:block;text-align:center;color:var(--mute);font-size:13px;line-height:1.45;margin-bottom:18px}
+.modal{position:absolute;inset:0;background:rgba(18,26,20,.55);display:none;place-items:center;z-index:5}
+.modal.on{display:grid}
+.modal .m{width:380px;background:var(--paper);border-radius:24px;padding:36px 32px 30px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.3)}
+.modal .seal{width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:var(--sun);display:grid;place-items:center;font-size:32px;font-weight:700;transform:rotate(-8deg);box-shadow:0 4px 0 rgba(31,37,31,.2)}
+.modal h3{font-family:var(--display);font-weight:700;font-size:28px;letter-spacing:-.3px}
+.modal p{font-size:15px;color:var(--mute);margin:8px 0 24px;line-height:1.5}
+
+/* 5 cetak */
+.cetak{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+.cetak .l{position:relative;border-right:1px solid var(--line);background:radial-gradient(circle,var(--sun) 5px,transparent 6px) 0 0/120px 120px,radial-gradient(circle,var(--copper) 4px,transparent 5px) 60px 40px/120px 120px,radial-gradient(circle,var(--moss) 4px,transparent 5px) 30px 90px/120px 120px,var(--sand)}
+.cetak .l .frame{position:absolute;width:610px;left:50%;top:44%;cursor:zoom-in}
+.cetak .l .tip{position:absolute;left:50%;top:16px;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:600;color:var(--navy);background:#fff;border-radius:999px;padding:7px 16px;box-shadow:0 2px 8px rgba(30,60,80,.12)}
+.cetak .l::after{content:"";position:absolute;left:0;right:0;bottom:0;height:112px;pointer-events:none;background:url(img/brand/scene.png) center bottom/contain no-repeat}
+.cetak .r{padding:0 30px;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.cetak .r h2.t{font-size:24px}
+.cetak .r .soft{flex-direction:column;align-items:flex-start;gap:12px;padding:16px}
+.cetak .r .btn{width:100%}
+.cetak .r>div:last-child{flex-direction:column}
+.lightbox{position:absolute;inset:0;z-index:9;display:none;grid-template-rows:minmax(0,1fr) auto;place-items:center;background:rgba(20,34,46,.86);padding:26px 90px 22px}
+.lightbox.on{display:grid}
+.lightbox img{max-width:100%;max-height:100%;min-height:0;border:10px solid #fff;border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.45);object-fit:contain}
+.lightbox .lbcap{color:#fff;font-weight:600;font-size:15px;margin-top:14px}
+.lightbox button{position:absolute;width:52px;height:52px;border-radius:50%;background:#fff;font-size:22px;font-weight:700;display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.lightbox .lbx{right:22px;top:22px}.lightbox .lbp{left:22px;top:50%}.lightbox .lbn{right:22px;top:50%}
+.prog{height:6px;border-radius:999px;overflow:hidden;background:var(--sand)}
+.prog i{display:block;height:100%;width:0;background:var(--copper);transition:width .3s linear}
+.soft{display:flex;gap:20px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--paper)}
+.soft .qr{width:112px;margin:0;padding:8px;flex:none}
+.soft p{font-size:14px;line-height:1.5;color:var(--mute)} .soft p b{color:var(--ink);font-size:18px;font-family:var(--display);font-weight:700}
+
+.scanwrap{display:grid;place-items:center;text-align:center}
+.codein{display:flex;gap:10px;justify-content:center;margin-bottom:10px}
+.codein input{width:260px;height:54px;border:1px solid var(--line);border-radius:999px;padding:0 22px;font:inherit;font-weight:600;letter-spacing:2px;text-transform:uppercase;text-align:center}
+.codein input::placeholder{letter-spacing:0;text-transform:none;font-weight:400}
+.scanbox{width:220px;height:220px;margin:22px auto;background:#141a16;border-radius:18px;position:relative;overflow:hidden}
+.scanbox i{position:absolute;left:24px;right:24px;height:2px;background:var(--sun);animation:scan 2.2s ease-in-out infinite alternate}
+@keyframes scan{from{top:12%}to{top:88%}}
+
+#nav{position:fixed;left:0;right:0;bottom:0;height:40px;display:flex;gap:4px;align-items:center;justify-content:center;background:#0c100d;z-index:20}
+#nav button{color:#9aa395;font-size:12px;font-weight:500;padding:5px 12px;border-radius:999px}
+#nav button.on{background:#F0C9A4;color:var(--ink)}
+#nav span{color:#5d665a;font-size:11px;margin-right:10px}
+/* ---------- header gaya kiosk ----------
+   Tidak ada bilah putih seperti situs web. Yang ada hanya kepingan melayang:
+   logo, tombol kembali, kapsul langkah, dan penghitung waktu. Layar depan hanya menampilkan logo. */
+.screen{grid-template-rows:86px minmax(0,1fr);background:var(--sand)}
+.top{background:transparent;padding:16px 22px 12px;gap:14px}
+.top::after{display:none}
+.brand{background:#fff;border-radius:999px;padding:8px 22px 8px 16px;box-shadow:0 6px 18px rgba(30,60,80,.14)}
+.brand img{height:38px}
+.brand i{display:none}
+.back{width:54px;height:54px;border:0;font-size:22px;box-shadow:0 6px 18px rgba(30,60,80,.14)}
+.steps{background:#fff;border-radius:999px;padding:6px;gap:6px;box-shadow:0 6px 18px rgba(30,60,80,.14)}
+.steps span{padding:0;gap:0;height:42px;border-radius:999px;font-size:0;color:var(--mute)}
+.steps span+span::before{display:none}
+.steps i{width:42px;height:42px;border:0;font-size:15px;font-weight:700;background:var(--sand);color:var(--mute)}
+.steps .ok i{background:var(--moss);color:#fff}
+.steps span.on{font-size:15px;font-weight:700;color:#fff;background:var(--navy);padding:0 20px 0 0;gap:10px}
+.steps .on i{background:var(--sun);border:0;color:var(--ink)}
+.timer{display:flex;flex-direction:column;align-items:center;justify-content:center;height:54px;min-width:92px;padding:0 18px;border:0;border-radius:999px;background:var(--navy);color:#fff;font-size:18px;font-weight:700;line-height:1.05;box-shadow:0 6px 18px rgba(30,60,80,.18)}
+.timer::before{content:"sisa waktu";font-size:9px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--sky)}
+#stage::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;z-index:8;pointer-events:none;background:linear-gradient(90deg,var(--rainbow))}
+/* layar depan: logo melayang di atas isi, dinding foto setinggi layar */
+#cari{grid-template-rows:minmax(0,1fr)}
+#cari .top{position:absolute;left:0;top:0;z-index:4;pointer-events:none}
+#cari .top>*{pointer-events:auto}
+.spot{padding-top:92px;background:#fff}
+/* panel putih menempel di bawah header melayang */
+.area .panel{background:#fff;border-radius:28px 0 0 0;border-left:0;box-shadow:-6px 0 24px rgba(30,60,80,.06)}
+.cetak .r{background:#fff;border-radius:28px 0 0 0}
+.cetak .l{border-right:0}
+/* ---------- warna tombol: hijau WE menggantikan merah ---------- */
+.btn.pri{background:var(--moss);box-shadow:0 4px 0 #3D7243} .btn.pri:active{box-shadow:0 1px 0 #3D7243}
+.ar .pk.on{background:var(--moss);border-color:var(--moss)}
+.pol.sel{outline-color:var(--sun)}
+.spotbar i{background:var(--moss)} .spotcard.hold .spotbar i{background:var(--navy)}
+.sum .tot b{color:var(--navy)}
+.prog i{background:var(--moss)}
+/* ---------- panel pilih foto: kartu rapi, satu baris aksi, petunjuk dari Mounty ---------- */
+.spot{gap:16px;padding:92px 34px 20px 40px}
+.spothead h2.t{font-size:30px;line-height:1.12}
+.spothead em{font-style:normal;padding-bottom:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7Q17 0 32 6T62 6T92 6T118 5' fill='none' stroke='%23F3D03E' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") bottom/100% 10px no-repeat}
+.spotcard{transform:none;margin:0;padding:10px 10px 8px;border-radius:22px;border:1px solid var(--line);box-shadow:0 12px 30px rgba(30,60,80,.13)}
+.spotcard .ph{border-radius:14px}
+.spotbar{margin:10px 4px 0;height:5px}
+.spotmeta{padding:8px 6px 2px;font-size:14px}
+.spotact{display:grid;grid-template-columns:58px minmax(0,1fr) 58px;gap:10px;align-items:center}
+.spotact .arr{height:58px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-size:22px;font-weight:700;color:var(--navy);box-shadow:0 3px 0 var(--line)}
+.spotact .arr:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+.spotact .btn{height:58px;font-size:18px;padding:0 10px}
+.spottip{display:flex;align-items:center;gap:14px;margin-top:auto}
+.spottip img{width:96px;flex:none}
+.spottip p{position:relative;background:var(--sand);border-radius:16px;padding:12px 14px;font-size:13.5px;line-height:1.4;font-weight:500}
+.spottip p::before{content:"";position:absolute;left:-6px;top:50%;width:13px;height:13px;background:var(--sand);transform:translateY(-50%) rotate(45deg)}
+.spotfoot{display:flex;flex-direction:column;gap:8px}
+.spotfoot .btn{height:48px;font-size:14px;border:1.5px solid var(--line);color:var(--navy)}
+.spotfoot .camrow{margin-top:0;justify-content:center}
+.camstat{border:0;background:transparent;padding:0;font-size:12px;font-weight:500;color:var(--mute);box-shadow:none}
+body.portrait .spot{grid-template-columns:400px minmax(0,1fr);grid-template-areas:"card head" "card act" "card tip" "card foot";row-gap:12px;padding:92px 28px 22px}
+body.portrait #spotYes{grid-area:auto}
+.spothead em{white-space:nowrap}
+body.portrait .spothead h2.t{font-size:27px}
+body.portrait .spothead{grid-area:head}
+body.portrait .spotact{grid-area:act}
+body.portrait .spottip{grid-area:tip;margin-top:0}
+body.portrait .spotfoot{grid-area:foot}
+body.portrait .top{padding:14px 16px 10px;gap:10px}
+body.portrait .steps span.on{font-size:14px;padding:0 16px 0 0}
+body.portrait .spot{padding:92px 32px 26px}
+body.portrait .area .panel{border-radius:28px 28px 0 0;border-top:0;box-shadow:0 -6px 24px rgba(30,60,80,.06)}
+body.portrait .cetak .r{border-radius:28px 28px 0 0}
+body.portrait .cetak .l{border-bottom:0}
+/* ---------- layar Bayar: foto pilihan tampil besar seperti cetakan, ringkasan di panel samping ---------- */
+.pay{grid-template-columns:minmax(0,1fr) 410px;gap:0;padding:0}
+.show{position:relative;display:flex;flex-direction:column;gap:10px;min-height:0;padding:4px 40px 26px;
+  background:radial-gradient(circle,var(--sun) 5px,transparent 6px) 0 0/120px 120px,radial-gradient(circle,var(--pink) 4px,transparent 5px) 60px 40px/120px 120px,radial-gradient(circle,var(--moss) 4px,transparent 5px) 30px 90px/120px 120px}
+.showhead{text-align:center}
+.showhead .t{margin-top:4px}
+.picked{flex:1;min-height:0;display:grid;place-content:center;place-items:center;gap:26px;margin:0}
+.picked.n1{grid-template-columns:minmax(0,540px)}
+.picked.n2{grid-template-columns:repeat(2,minmax(0,370px))}
+.picked.n3,.picked.n4{grid-template-columns:repeat(2,minmax(0,290px));gap:18px 26px}
+.picked .frame{width:100%;transform:rotate(var(--r))}
+.picked .ph{width:auto;border-radius:0}
+.showmas{position:absolute;left:22px;bottom:12px;width:128px;pointer-events:none}
+.pay .sum{position:relative;display:flex;flex-direction:column;border:0;border-radius:28px 0 0 0;padding:30px 28px 24px;overflow:auto;box-shadow:-6px 0 24px rgba(30,60,80,.06)}
+.pay .sum::before{content:"";position:absolute;left:28px;right:28px;top:0;height:6px;border-radius:0 0 6px 6px;background:linear-gradient(90deg,var(--rainbow))}
+.sum .rowl.item span:last-child{color:var(--mute);font-size:13px}
+.sum .rowl.item span:first-child::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sun);margin-right:10px}
+.pay .addon{margin-top:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.pay .sum .tot{border-top:0;margin-top:6px}
+.pay .field{margin-top:14px}
+.qrrow{display:flex;gap:14px;align-items:center;margin:16px 0}
+.qrrow .qr{width:104px;margin:0;padding:8px;flex:none}
+.qrrow small{text-align:left;margin:0}
+.pay .sum .btn{margin-top:auto}
+body.portrait .pay{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:0;gap:0}
+body.portrait .pay .sum{border-radius:28px 28px 0 0;padding:28px 40px 26px}
+body.portrait .picked.n1{grid-template-columns:minmax(0,620px)}
+body.portrait .picked .ph{width:auto}
+body.portrait .showmas{display:none}
+.lightbox{grid-template-rows:minmax(0,1fr) auto auto}
+.lightbox .lbs{position:static;width:auto;height:48px;border-radius:999px;padding:0 26px;margin-top:12px;background:var(--moss);color:#fff;font-size:15px;font-weight:700;box-shadow:0 4px 0 #3D7243}
+body.mobile .lightbox .lbs{width:auto;height:44px}
+/* ---------- dasar layar sentuh: tanpa zoom, tanpa geser halaman ---------- */
+html,body{overscroll-behavior:none;touch-action:manipulation}
+#fitbox{position:fixed;inset:0;overflow:hidden}
+/* ---------- ponsel (lebar layar < 600): panggung 430 x tinggi layar ---------- */
+body.mobile .screen{grid-template-rows:62px minmax(0,1fr)}
+body.mobile .btn{height:46px;font-size:14px;padding:0 18px}
+body.mobile .top{padding:10px 12px 8px;gap:8px}
+body.mobile .brand{padding:6px 14px 6px 10px}
+body.mobile .brand img{height:28px}
+body.mobile .top:has(.steps) .brand{display:none}
+body.mobile .back{width:42px;height:42px;font-size:18px}
+body.mobile .steps{padding:4px;gap:4px}
+body.mobile .steps span{height:32px}
+body.mobile .steps i{width:32px;height:32px;font-size:13px}
+body.mobile .steps span.on{font-size:12.5px;padding:0 14px 0 0;gap:7px}
+body.mobile .timer{height:42px;min-width:72px;padding:0 12px;font-size:15px}
+body.mobile .timer::before{font-size:7px}
+body.mobile h2.t{font-size:21px}
+/* layar depan */
+body.mobile #cari{grid-template-rows:minmax(0,1fr)}
+body.mobile .spot{grid-template-columns:172px minmax(0,1fr);grid-template-areas:"card head" "card act" "foot foot";column-gap:14px;row-gap:8px;padding:60px 14px 10px;align-content:start}
+body.mobile .spothead{align-self:end}
+body.mobile .spothead h2.t{font-size:19px}
+body.mobile .spotcard{padding:6px 6px 4px;border-radius:14px}
+body.mobile .spotcard .ph{border-radius:9px}
+body.mobile .spotbar{margin:6px 2px 0;height:4px}
+body.mobile .spotmeta{font-size:10.5px;padding:5px 3px 1px}
+body.mobile .spotmeta small{font-size:10px}
+body.mobile #spotNew{font-size:10px;padding:3px 8px;right:-6px;top:-8px}
+body.mobile .spotact{grid-template-columns:40px minmax(0,1fr) 40px;gap:6px;align-self:start}
+body.mobile .spotact .arr{height:40px;font-size:16px}
+body.mobile .spotact .btn{height:44px;font-size:14px;padding:0 6px}
+body.mobile .spottip{display:none}
+body.mobile .spotfoot{flex-direction:row;align-items:center;gap:10px}
+body.mobile .spotfoot .btn{height:38px;font-size:12px;flex:1;padding:0 8px}
+body.mobile .spotfoot .camrow{flex:none}
+body.mobile #liveTile{width:48px}
+body.mobile .camstat{font-size:10.5px}
+body.mobile .wall{gap:10px}
+body.mobile .pol{width:156px;padding:5px 5px 0;margin-right:12px}
+body.mobile .plane .pol{margin:0}
+body.mobile .pol span{font-size:9.5px;padding:4px 1px 6px}
+body.mobile .wallmode{right:10px;bottom:14px}
+body.mobile .wallmode button{height:28px;padding:0 12px;font-size:11.5px}
+/* pilih area */
+body.mobile .area{grid-template-rows:auto minmax(0,1fr)}
+body.mobile .area .l{padding:4px 12px 10px;gap:6px}
+body.mobile .area .big{display:block;flex:none}
+body.mobile .area .big .frame{height:auto;aspect-ratio:auto;width:100%;padding:6px 6px 0}
+body.mobile .frame .cap{padding:6px 2px 7px;font-size:9px}
+body.mobile .frame .cap b{font-size:12px}
+body.mobile .orig{display:none}
+body.mobile .area .panel{padding:14px;gap:8px;border-radius:20px 20px 0 0}
+body.mobile .panel h3{font-size:18px}
+body.mobile .panel .sub{display:none}
+body.mobile .areas{grid-template-columns:repeat(2,1fr);gap:8px}
+body.mobile .ar .nm{font-size:11px;padding:6px 7px}
+body.mobile .ar .pk{height:20px;font-size:9.5px;padding:0 7px}
+body.mobile .price{padding-top:8px;font-size:11.5px}
+body.mobile .price b{font-size:20px}
+body.mobile .ai b{font-size:17px}
+body.mobile .ai .orb{width:120px;height:120px}
+body.mobile .ai .orb img{width:92px}
+body.mobile .ai span#aiTxt{font-size:12px}
+body.mobile .ai .bar{width:200px}
+/* bayar */
+body.mobile .pay{grid-template-rows:auto auto;overflow:auto}
+body.mobile .show{padding:0 16px 30px}
+body.mobile .picked .frame{transform:none}
+body.mobile .showmas{display:none}
+body.mobile .pay .sum{padding:22px 16px 18px;border-radius:20px 20px 0 0;overflow:visible}
+body.mobile .qrrow .qr{width:84px;margin:0}
+body.mobile .box{padding:16px;border-radius:18px}
+body.mobile .picked{gap:12px;flex:none}
+body.mobile .picked.n1{grid-template-columns:minmax(0,1fr)}
+body.mobile .picked.n2,body.mobile .picked.n3,body.mobile .picked.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.mobile .picked .ph{width:auto}
+body.mobile .field{margin-top:12px}
+body.mobile .field input{height:44px}
+body.mobile .addon{margin-top:12px;padding:10px 0;font-size:13px}
+body.mobile .qr{width:140px;margin:12px auto 8px}
+body.mobile .sum small{font-size:11.5px;margin-bottom:10px}
+/* cetak */
+body.mobile .cetak .l .frame{width:372px;top:47%;padding:6px 6px 0}
+body.mobile .cetak .l::after{height:60px}
+body.mobile .cetak .l .tip{font-size:11px;padding:5px 12px;top:8px}
+body.mobile .cetak .r{padding:14px 14px 16px;gap:10px;border-radius:20px 20px 0 0}
+body.mobile .cetak .r h2.t{font-size:18px}
+body.mobile .cetak .r .soft{padding:10px;gap:12px}
+body.mobile .soft .qr{width:84px;margin:0}
+body.mobile .soft p{font-size:11.5px}
+body.mobile .soft p b{font-size:14px}
+body.mobile .cetak .r>div:last-child{gap:8px}
+/* lain-lain */
+body.mobile .lightbox{padding:60px 8px 70px}
+body.mobile .lightbox img{border-width:5px}
+body.mobile .lightbox button{width:44px;height:44px}
+body.mobile .modal .m{width:330px;padding:26px 22px 22px}
+body.mobile .modal h3{font-size:22px}
+body.mobile .scanwrap{padding:0 14px}
+body.mobile .scanbox{width:180px;height:180px}
+body.mobile .codein{flex-direction:column;align-items:center}
+body.mobile .codein input{width:300px;height:48px}
+</style>
+</head>
+<body>
+<div id="fitbox">
+<div id="stage">
+
+<section class="screen active" id="cari">
+  <header class="top" data-step="0"></header>
+  <div class="cari">
+    <div class="spot">
+      <div class="spothead"><h2 class="t">Yang mana <em>foto kalian?</em></h2></div>
+      <div class="spotcard" id="spotCard"><span id="spotNew">Baru masuk!</span><div id="spotPh"></div><div class="spotbar"><i id="spotBar"></i></div>
+        <div class="spotmeta"><span id="spotAgo"></span><small id="spotClock"></small></div></div>
+      <div class="spotact"><button class="arr" data-spot="-1" aria-label="Foto sebelumnya">←</button><button class="btn pri" id="spotYes">Ini kami!</button><button class="arr" data-spot="1" aria-label="Foto berikutnya">→</button></div>
+      <div class="spottip"><img src="img/brand/mounty.png" alt=""><p>Geser dinding foto untuk mencari, lalu ketuk foto kalian.</p></div>
+      <div class="spotfoot"><button class="btn out wide" data-go="scan">Sudah bayar? Ambil hasil foto</button>
+        <div class="camrow"><div id="liveTile"></div><span class="camstat" id="camStat"><i></i><span>Kamera antrean</span></span></div></div>
+    </div>
+    <div class="wall" id="wall"></div>
+    <div class="wallmode" id="wallMode"><button data-wall="baris">Baris</button><button data-wall="bebas">Bebas</button></div>
+  </div>
+</section>
+
+<section class="screen" id="area">
+  <header class="top" data-step="2" data-back="cari"></header>
+  <div class="area">
+    <div class="l">
+      <div class="big"><div class="frame" id="bigPrev"></div><div class="ai" id="ai"><div class="sweep"></div><span class="st s1">✦</span><span class="st s2">✦</span><span class="st s3">✦</span><span class="st s4">✦</span><span class="st s5">✦</span><span class="st s6">✦</span><span class="st s7">✦</span><span class="st s8">✦</span>
+        <div class="orb"><i class="ring"></i><img src="img/brand/mounty.png" alt=""></div><b>Tunggu keajaiban hasil fotonya ya</b><span id="aiTxt">Memisahkan kalian dari latar antrean...</span><div class="bar"><i></i></div></div><span class="aitag" id="aiTag"></span></div>
+      <div class="orig"><span id="origPh"></span><span>Foto asli dari kamera antrean. Tanda "Preview" hilang setelah pembayaran.</span></div>
+    </div>
+    <div class="panel scroll">
+      <h3>Mau "main" ke mana?</h3><p class="sub">Ketuk area untuk memilihnya. Mau lebih dari satu? Tekan "+ Tambah".</p>
+      <div class="areas scroll" id="areas"></div>
+      <div class="price"><span id="priceInfo"></span><b id="priceTot"></b></div>
+      <button class="btn pri wide" id="toBayar" data-go="bayar">Lanjut bayar</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="bayar">
+  <header class="top" data-step="3" data-back="area"></header>
+  <div class="pay">
+    <div class="show">
+      <div class="showhead"><span class="eyebrow">Pesanan kalian</span><h2 class="t" id="orderName"></h2></div>
+      <div class="picked" id="picked"></div>
+      <img class="showmas" src="img/brand/mounty.png" alt="">
+    </div>
+    <div class="box sum">
+      <span class="eyebrow">Ringkasan</span>
+      <div id="sumLines"></div>
+      <label class="addon"><input type="checkbox" id="addFrame">Bingkai kayu 4R<span>+ Rp 25.000</span></label>
+      <div class="rowl tot"><span>Total</span><b id="sumTot"></b></div>
+      <div class="field"><label>WhatsApp atau email untuk softcopy</label><input id="contact" placeholder="08xx xxxx xxxx"></div>
+      <div class="qrrow"><svg class="qr" id="qrPay" viewBox="0 0 25 25"></svg><small><b>Mode uji.</b> QRIS ini contoh. Tombol di bawah menandai pesanan lunas tanpa menagih uang.</small></div>
+      <button class="btn pri wide" id="payBtn">Bayar sekarang (dummy)</button>
+    </div>
+  </div>
+  <div class="modal" id="paid"><div class="m"><div class="seal">✓</div><h3>Pembayaran masuk, asyik!</h3><p>Foto kalian langsung dicetak tanpa tanda Preview.<br><b id="paidCode" style="color:var(--ink)"></b></p>
+    <button class="btn pri wide" data-go="cetak">Cetak sekarang</button></div></div>
+</section>
+
+<section class="screen" id="cetak">
+  <header class="top" data-step="4"></header>
+  <div class="cetak">
+    <div class="l" id="stack"></div>
+    <div class="r">
+      <span class="eyebrow" id="doneE">Sedang mencetak</span>
+      <h2 class="t" id="doneT"></h2>
+      <div class="prog"><i id="prog"></i></div>
+      <div class="soft"><svg class="qr" id="qrSoft" viewBox="0 0 25 25"></svg><p><b>Softcopy foto kalian</b><br>Pindai QR ini untuk mengunduh, atau masukkan kode di menu "Ambil hasil foto".<br><span id="softCode" style="font-weight:700;color:var(--ink);letter-spacing:1px"></span></p></div>
+      <button class="btn pri" id="shareBtn">Bagikan foto</button><small id="shareMsg" class="note" style="min-height:18px;margin-top:-8px;text-align:center"></small>
+      <div style="display:flex;gap:12px"><button class="btn dark" data-go="cari">Selesai</button><button class="btn out" data-go="cari">Cari foto lain</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="scan">
+  <header class="top" data-step="0" data-back="cari"></header>
+  <div class="scanwrap"><div>
+    <h2 class="t">Pindai kode QR kamu</h2><p class="sub" style="margin-top:8px">Arahkan QR pada struk atau ponsel ke kamera.</p>
+    <div class="scanbox"><i></i></div>
+    <div class="codein"><input id="codeIn" maxlength="8" placeholder="Atau ketik kode pesanan"><button class="btn dark" id="codeGo">Lihat foto</button></div>
+    <p class="note" id="codeErr" style="color:var(--copper);min-height:20px"></p>
+    <p class="note">Struk hilang? Kru WE di samping studio siap membantu.</p>
+  </div></div>
+</section>
+
+<div class="lightbox" id="lb"><img id="lbImg" alt=""><div class="lbcap" id="lbCap"></div><button class="lbs" id="lbShare">Bagikan foto ini</button><button class="lbx" data-lb="x">✕</button><button class="lbp" data-lb="-1">←</button><button class="lbn" data-lb="1">→</button></div>
+</div>
+</div>
+
+<div id="nav"><span>Peta layar (hanya untuk tinjauan desain)</span></div>
+
+<script src="vendor/qr/qrcode.js"></script>
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const rp=n=>'Rp '+n.toLocaleString('id-ID');
+const TODAY=new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+
+/* ---------- data ---------- */
+/* grade = nuansa warna akhir untuk seluruh foto di area itu (dipakai compose) */
+const AREAS=[
+ {id:'danau',name:'Tepi Danau',grade:'saturate(.92) contrast(.97)'},
+ {id:'saung',name:'Saung Senja',grade:'sepia(.15) saturate(1.12) contrast(1.03)'},
+ {id:'sarang',name:'Sarang Burung',grade:'saturate(.68) contrast(.96) brightness(.98)'},
+ {id:'api',name:'Api Malam',grade:'contrast(1.08) saturate(1.1)'},
+ {id:'saungdanau',name:'Saung Danau',grade:'saturate(.85) contrast(.95)'},
+ {id:'bunga',name:'Taman Bunga',grade:'saturate(1.05)'},
+ {id:'sawah',name:'Kampung Sawah',grade:'sepia(.15) saturate(1.1) brightness(1.03)'},
+ {id:'arena',name:'Arena Seluncur',grade:'saturate(.85) brightness(.97)'},
+ {id:'seluncur',name:'Seluncur Raksasa',grade:'contrast(1.05) brightness(1.04)'},
+ {id:'airterjun',name:'Air Terjun',grade:'contrast(1.05) saturate(1.04)'},
+ {id:'perahu',name:'Naik Perahu',grade:'saturate(1.05)'},
+ {id:'malam',name:'Seluncur Malam',grade:'contrast(1.06) saturate(1.1)'},
+];
+/* harga: 1 foto 25rb, 2 = 45rb, 3 = 60rb, 4 = 75rb, tiap foto berikutnya +15rb */
+const PRICE=Object.fromEntries(Array.from({length:AREAS.length},(_,i)=>[i+1,[25000,45000,60000,75000][i]??75000+(i-3)*15000]));
+const areaOf=id=>AREAS.find(a=>a.id===id);
+
+/* ---------- foto ---------- */
+const REG=new Map(),reg=c=>(REG.set(c.id,c),c);
+const IMG={},loadImg=src=>IMG[src]||(IMG[src]=new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src;}));
+/* foto asli antrean: semua jepretan berlatar sama karena sudut kamera tetap */
+const rawPh=c=>c.raw?`<div class="ph"><img class="bgi" src="${c.raw}" alt=""></div>`
+  :`<div class="ph"><img class="bgi" src="img/antrean.jpg" alt=""><img class="cut ${c.flip?'flip':''}" src="${c.cut}" alt=""></div>`;
+/* hasil olahan: gambarnya diisi hydrate() setelah compose() selesai */
+const resPh=(c,a,wm,dx=0)=>`<div class="ph load"><img class="bgi" data-comp="${c.id}|${a.id}|${dx}" alt="">${wm?'<span class="wm">Preview</span>':''}</div>`;
+function hydrate(){$$('img[data-comp]:not([data-on])').forEach(im=>{im.dataset.on=1;const [cid,aid,dx]=im.dataset.comp.split('|'),c=REG.get(+cid);
+  if(c)compose(c,areaOf(aid),+dx).then(u=>{im.src=(+dx?null:AI.done.get(cid+'|'+aid))||u;im.parentNode.classList.remove('load');}).catch(e=>{CAM.err='compose: '+e.message;});});}
+const CAPTION=a=>`<div class="cap"><b>WE Dusun Bambu</b><span>${a.name} · ${TODAY}</span></div>`;
+
+/* ---------- penyatuan foto dengan latar ----------
+   Bukan AI generatif. Langkahnya: blur latar, samakan terang dan rona orang dengan latar,
+   bayangan lembut, tepi dilunakkan, cahaya latar merembes ke tepi, lalu grade + vignette + grain
+   untuk seluruh gambar supaya orang dan latar terasa satu foto. */
+const COMP=new Map();
+const compose=(c,a,dx=0,ai=false)=>{const k=c.id+'|'+a.id+'|'+dx+'|'+(ai?1:0);if(!COMP.has(k))COMP.set(k,doCompose(c,a,dx,ai));return COMP.get(k);};
+/* ai=true: draf bersih 1536x1024 untuk dikirim ke backend AI (tanpa blur, grade, vignette, grain) */
+async function doCompose(c,a,dx,ai){
+  const W=ai?1536:900,H=ai?1024:600,[bg,cut]=await Promise.all([loadImg('img/'+a.id+'.jpg'),loadImg(c.cut)]);
+  const mk=(w=W,h=H)=>{const k=document.createElement('canvas');k.width=w;k.height=h;return k;};
+  // 1. latar sedikit diburamkan, seperti lensa potret
+  const B=mk(),b=B.getContext('2d');b.filter=ai?'none':'blur(.9px)';b.drawImage(bg,-10,-7,W+20,H+14);b.filter='none';
+  // 2. warna rata-rata latar
+  const t=mk(16,16),tx=t.getContext('2d',{willReadFrequently:true});tx.drawImage(B,0,0,16,16);
+  const bd=tx.getImageData(0,0,16,16).data;let br=0,bgn=0,bb=0;for(let i=0;i<bd.length;i+=4){br+=bd[i];bgn+=bd[i+1];bb+=bd[i+2];}br/=256;bgn/=256;bb/=256;
+  // 3. orang: samakan terang dan rona dengan latar
+  const P=mk(),p=P.getContext('2d',{willReadFrequently:true});
+  if(c.flip)p.setTransform(-1,0,0,1,W,0);p.drawImage(cut,c.flip?-dx:dx,0,W,H);p.setTransform(1,0,0,1,0,0);
+  const im=p.getImageData(0,0,W,H),d=im.data;let pr=0,pg=0,pb=0,pa=0;
+  for(let i=0;i<d.length;i+=20){const al=d[i+3];pr+=d[i]*al;pg+=d[i+1]*al;pb+=d[i+2]*al;pa+=al;}
+  if(pa){const lum=(r,g,b)=>.299*r+.587*g+.114*b,bl=Math.max(lum(br,bgn,bb),1),pl=Math.max(lum(pr/pa,pg/pa,pb/pa),1);
+    const ex=Math.min(1.2,Math.max(.6,1+.5*(bl/pl-1))),ti=.18,gr=ex*(1-ti+ti*br/bl),gg=ex*(1-ti+ti*bgn/bl),gb=ex*(1-ti+ti*bb/bl);
+    for(let i=0;i<d.length;i+=4)if(d[i+3]){d[i]*=gr;d[i+1]*=gg;d[i+2]*=gb;}
+    p.putImageData(im,0,0);}
+  // 4. bayangan lembut di belakang orang
+  const Sh=mk(),sh=Sh.getContext('2d');sh.drawImage(P,0,0);sh.globalCompositeOperation='source-in';sh.fillStyle='#000';sh.fillRect(0,0,W,H);
+  const O=mk(),o=O.getContext('2d');o.drawImage(B,0,0);
+  o.filter='blur(16px)';o.globalAlpha=.18;o.drawImage(Sh,0,8);o.globalAlpha=1;
+  // 5. orang, tepi sedikit dilunakkan
+  o.filter='blur(.3px)';o.drawImage(P,0,0);o.filter='none';
+  // 6. cahaya latar merembes ke tepi orang
+  const Wr=mk(),w=Wr.getContext('2d');w.filter='blur(18px)';w.drawImage(B,0,0);w.filter='none';
+  w.globalCompositeOperation='destination-in';w.drawImage(P,0,0);
+  w.globalCompositeOperation='destination-out';w.filter='blur(7px)';w.drawImage(P,0,0);
+  o.globalAlpha=.6;o.drawImage(Wr,0,0);o.globalAlpha=1;
+  if(ai)return O.toDataURL('image/jpeg',.92);
+  // 7. grade menyeluruh, vignette, grain film
+  const F=mk(),f=F.getContext('2d',{willReadFrequently:true});f.filter=a.grade+' contrast(1.12) saturate(1.05)';f.drawImage(O,0,0);f.filter='none';
+  const vg=f.createRadialGradient(W/2,H/2,H*.45,W/2,H/2,H*.95);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.34)');f.fillStyle=vg;f.fillRect(0,0,W,H);
+  sharpen(f,W,H,.45);
+  const fi=f.getImageData(0,0,W,H),fd=fi.data;for(let i=0;i<fd.length;i+=4){const n=(Math.random()-.5)*9;fd[i]+=n;fd[i+1]+=n;fd[i+2]+=n;}f.putImageData(fi,0,0);
+  await brandMark(f,W,H);
+  return F.toDataURL('image/jpeg',.9);
+}
+/* penajaman (unsharp 3x3) : dipakai untuk hasil lokal dan hasil AI */
+function sharpen(ctx,W,H,a){const s=ctx.getImageData(0,0,W,H).data,out=ctx.createImageData(W,H),o=out.data,k=1+4*a,w4=W*4;o.set(s);
+  for(let y=1;y<H-1;y++){let i=y*w4+4;for(let x=1;x<W-1;x++,i+=4){
+    o[i]=k*s[i]-a*(s[i-4]+s[i+4]+s[i-w4]+s[i+w4]);o[i+1]=k*s[i+1]-a*(s[i-3]+s[i+5]+s[i+1-w4]+s[i+1+w4]);o[i+2]=k*s[i+2]-a*(s[i-2]+s[i+6]+s[i+2-w4]+s[i+2+w4]);}}
+  ctx.putImageData(out,0,0);}
+/* sentuhan akhir untuk hasil AI.
+   Latar DIKUNCI: yang dipakai dari hasil AI hanya orangnya (ditambah tepi lembut beberapa piksel).
+   Di luar itu gambar memakai foto latar asli, jadi AI tidak bisa mengarang pemandangan. */
+async function finish(url,c,a){
+  const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
+  const [bg,cut]=await Promise.all([loadImg('img/'+a.id+'.jpg'),loadImg(c.cut)]),W=im.naturalWidth,H=im.naturalHeight;
+  const mk=()=>{const k=document.createElement('canvas');k.width=W;k.height=H;return k;};
+  // mask orang dari potongan asli: dilebarkan dan dilunakkan supaya tepi hasil AI ikut terbawa
+  const M=mk(),m=M.getContext('2d');if(c.flip)m.setTransform(-1,0,0,1,W,0);
+  m.filter='blur(7px)';for(let i=0;i<3;i++)m.drawImage(cut,0,0,W,H);m.filter='none';m.setTransform(1,0,0,1,0,0);
+  const P=mk(),p=P.getContext('2d');p.drawImage(im,0,0);p.globalCompositeOperation='destination-in';p.drawImage(M,0,0);
+  const C=mk(),x=C.getContext('2d',{willReadFrequently:true});
+  x.filter='contrast(1.14) saturate(1.07)';x.drawImage(bg,-10,-7,W+20,H+14);x.drawImage(P,0,0);x.filter='none'; // bingkai latar sama dengan draf yang dikirim ke AI
+  sharpen(x,W,H,.38);await brandMark(x,W,H);return C.toDataURL('image/jpeg',.93);}
+/* watermark di dalam foto: logo WE di kanan bawah (di atas lencana putih) dan ikon Mounty di kiri bawah */
+async function brandMark(x,W,H){
+  const [logo,mas]=await Promise.all([loadImg('img/brand/logo.png'),loadImg('img/brand/mounty.png')]),m=W*.022;
+  const lw=W*.13,lh=lw*logo.naturalHeight/logo.naturalWidth,pw=lw+W*.03,ph=lh+W*.024,px=W-m-pw,py=H-m-ph;
+  /* logo WE tanpa lencana putih: langsung di atas foto, dengan pendar putih tipis supaya warnanya tetap terbaca */
+  x.save();x.shadowColor='rgba(255,255,255,.95)';x.shadowBlur=W*.008;x.drawImage(logo,px+(pw-lw)/2,py+(ph-lh)/2,lw,lh);
+  x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=W*.006;x.shadowOffsetY=W*.002;x.drawImage(logo,px+(pw-lw)/2,py+(ph-lh)/2,lw,lh);x.restore();
+  const mw=W*.12,mh=mw*mas.naturalHeight/mas.naturalWidth;
+  x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=W*.01;x.shadowOffsetY=W*.003;x.drawImage(mas,m,H-m*.6-mh,mw,mh);x.restore();
+  /* logo Dusun Bambu di atas-tengah, latar transparan; bayangan gelap menjaga huruf emasnya terbaca di latar terang */
+  const db=await loadImg('img/brand/dusun-bambu.png'),dw=W*.16,dh=dw*db.naturalHeight/db.naturalWidth; // kecil dan tembus pandang
+  x.save();x.globalAlpha=.6;x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=W*.006;x.shadowOffsetY=W*.0015;x.drawImage(db,(W-dw)/2,m*1.4,dw,dh);x.restore();}
+const api=(p,body)=>fetch('api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j;});
+/* QR sungguhan (pustaka di ./vendor/qr) untuk tautan softcopy */
+function qrReal(el,text){const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount();let h=`<rect width="${n+4}" height="${n+4}" fill="#fff"/>`;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))h+=`<rect x="${c+2}" y="${r+2}" width="1.03" height="1.03"/>`;el.setAttribute('viewBox',`0 0 ${n+4} ${n+4}`);el.innerHTML=h;}
+/* ---------- AI generatif lewat backend (/api/blend) ----------
+   Server memegang kunci OpenAI dan prompt. Tanpa kunci, AI.on tetap false dan halaman memakai hasil compose(). */
+const AI={on:false,done:new Map(),job:new Map(),fail:new Set(),err:''};
+fetch('api/health').then(r=>r.json()).then(j=>{AI.on=!!j.ai;}).catch(()=>{});
+function aiBlend(c,a){const k=c.id+'|'+a.id;if(!AI.on)return Promise.resolve(null);
+  if(!AI.job.has(k))AI.job.set(k,compose(c,a,0,true)
+    .then(d=>fetch('api/blend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({area:a.id,image:d})}))
+    .then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);const u=await finish(j.image,c,a);AI.done.set(k,u);return u;})
+    .catch(e=>{AI.err=String(e.message||e);return null;}));
+  return AI.job.get(k);}
+const clock=t=>new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'baru saja':m+' menit lalu';};
+function qr(el,seed){let s=seed,h='<rect width="25" height="25" fill="#fff"/>';const r=()=>(s=(s*9301+49297)%233280)/233280;
+  const eye=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`;
+  for(let y=0;y<25;y++)for(let x=0;x<25;x++){const inEye=(x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16);if(!inEye&&r()>.5)h+=`<rect x="${x}" y="${y}" width="1" height="1"/>`;}
+  el.innerHTML=h+eye(0,0)+eye(18,0)+eye(0,18);}
+
+/* ---------- state ---------- */
+let capId=0;
+/* foto contoh untuk mode demo: tiga orang, masing-masing juga versi cermin */
+const demoCaps=()=>[['p10',0],['p7',0],['p11',0],['p4',0],['p1',0],['p5',0],['p2',0],['p6',0],['p3',0],['p4',1],['p2',1],['p5',1],['p1',1]].map(([n,flip],i)=>reg({id:++capId,cut:`img/demo/${n}.png`,flip,t:Date.now()-(i*95+20)*1000}));
+const S={caps:demoCaps(),cap:null,view:'danau',pick:['danau'],paid:false};
+let left=480,runId=0,progT=null,heroI=0,capT=null,spotT=null,spotId=0,holdUntil=0,wallAt=0;
+
+/* ---------- header ---------- */
+const STEPS=['Foto kalian','Pilih area','Bayar','Cetak'];
+$$('.top').forEach(h=>{const n=+h.dataset.step,b=h.dataset.back;
+  h.innerHTML=(b?`<button class="back" data-go="${b}">←</button>`:'')+`<div class="brand"><img src="img/brand/logo.png" alt="WE"><i>Photo Studio · Dusun Bambu</i></div><span class="grow"></span>`+
+   (n?`<div class="steps">${STEPS.map((s,i)=>`<span class="${i+1===n?'on':i+1<n?'ok':''}"><i>${i+1<n?'✓':i+1}</i>${s}</span>`).join('')}</div><span class="grow"></span><span class="timer" data-timer>08:00</span>`:'');});
+
+/* ---------- kamera antrean + pemisahan orang (MediaPipe, berkas di ./vendor/mediapipe) ---------- */
+const CAM={state:'demo',stream:null,seg:null,video:null,fc:document.createElement('canvas'),err:''};
+async function camStart(){
+  try{
+    if(!navigator.mediaDevices)throw new Error('kamera butuh HTTPS');
+    CAM.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
+    const v=CAM.video=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=CAM.stream;await v.play();
+    if(!CAM.seg){const mp=await import('./vendor/mediapipe/vision_bundle.mjs'),fs=await mp.FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
+      const mk=d=>mp.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:'./vendor/mediapipe/selfie_segmenter.tflite',delegate:d},runningMode:'VIDEO',outputCategoryMask:false,outputConfidenceMasks:true});
+      try{CAM.seg=await mk('GPU');}catch(e){CAM.seg=await mk('CPU');}}
+    return true;
+  }catch(e){CAM.err=String(e&&e.message||e);camStop();return false;}
+}
+function camStop(){clearInterval(capT);if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;CAM.state='demo';}
+/* satu jepretan: simpan foto asli + potongan orang; dilewati bila tidak ada orang di bingkai */
+function camCapture(){
+  const v=CAM.video;if(CAM.state!=='on'||!v||!v.videoWidth)return null;
+  try{
+    const r=CAM.seg.segmentForVideo(v,performance.now()),ms=r.confidenceMasks,m=ms[ms.length-1]; // mask terakhir = peluang "orang"
+    const mw=m.width,mh=m.height,a=m.getAsFloat32Array(),fc=CAM.fc;fc.width=mw;fc.height=mh;
+    const fx=fc.getContext('2d',{willReadFrequently:true});fx.drawImage(v,0,0,mw,mh);
+    const cover=(type,q)=>{const c=document.createElement('canvas');c.width=1200;c.height=800;const k=Math.max(1200/mw,800/mh),w=mw*k,h=mh*k;
+      c.getContext('2d').drawImage(fc,(1200-w)/2,(800-h)/2,w,h);return c.toDataURL(type,q);};
+    const raw=cover('image/jpeg',.82),im=fx.getImageData(0,0,mw,mh),d=im.data;let ppl=0;
+    for(let i=0,n=a.length;i<n;i++){const t=(a[i]-.3)/.4;d[i*4+3]=t<=0?0:t>=1?255:t*t*(3-2*t)*255;if(a[i]>.5)ppl++;}
+    fx.putImageData(im,0,0);r.close();
+    if(ppl/a.length<.04)return null;
+    return {raw,cut:cover('image/png'),t:Date.now()};
+  }catch(e){CAM.err=String(e&&e.message||e);return null;}
+}
+function autoCapture(){const c=camCapture();if(!c)return;c.id=++capId;reg(c);S.caps.unshift(c);S.caps.splice(40).forEach(x=>REG.delete(x.id));
+  if(Date.now()>holdUntil){spotId=c.id;rSpot(true);}if(S.caps.length<=8||Date.now()-wallAt>20000)rWall();}
+
+/* ---------- render ---------- */
+function rCaps(){
+  const on=CAM.state==='on',st=$('#camStat');st.classList.toggle('on',on);
+  st.lastChild.textContent=CAM.state==='loading'?'Menyiapkan kamera...':on?'Kamera antrean aktif':'Mode demo, tanpa kamera';
+  const lt=$('#liveTile');lt.style.display=on?'block':'none';if(on)lt.appendChild(CAM.video);
+  rWall();rSpot();
+}
+const capOf=id=>S.caps.find(c=>c.id===id);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+/* ---------- dinding foto: dua bentuk, keduanya berjalan sendiri dan bisa digeser dengan jari ----------
+   "baris" : tiga baris yang berjalan ke arah berlawanan; tiap baris digeser kiri-kanan.
+   "bebas" : satu bidang foto tanpa ujung; digeser ke segala arah.
+   Pilihan lewat tombol di pojok dinding, atau ?wall=baris / ?wall=bebas. */
+const Q0=new URLSearchParams(location.search);
+let WALL=Q0.get('wall')||(()=>{try{return localStorage.getItem('wall2');}catch(e){return null;}})()||'bebas',SCALE=1;
+/* kecepatan jalan sendiri, piksel per frame (sekitar 60 frame per detik). Sebelumnya 0.3 */
+const WALL_SPEED=1;
+const WS={rows:[],ox:0,oy:0,vx:0,vy:0,bw:1,bh:1,drag:null,idleAt:0,moved:false};
+const polHTML=(c,seed)=>`<button class="pol ${c.id===spotId?'sel':''}" data-cap="${c.id}" style="--r:${(seed%9)-4}deg">${rawPh(c)}<span>${ago(c.t)} · ${clock(c.t)}</span></button>`;
+function rWall(){wallAt=Date.now();const w=$('#wall'),ids=shuffle(S.caps.map(c=>c.id)),n=ids.length;w.classList.toggle('bebas',WALL==='bebas');
+  $$('#wallMode button').forEach(b=>b.classList.toggle('on',b.dataset.wall===WALL));
+  if(!n){w.innerHTML='';WS.rows=[];return;}
+  if(WALL==='bebas'){ // satu blok cols x rows, digandakan 2x2 supaya bisa berputar tanpa ujung
+    const cols=Math.max(3,Math.ceil(Math.sqrt(n))),rows=Math.max(4,Math.ceil(n/cols)),MB=document.body.classList.contains('mobile'),CW=MB?176:300,CH=MB?150:250;WS.bw=cols*CW;WS.bh=rows*CH;WS.rows=[];let h='';
+    for(let r=0;r<rows*2;r++)for(let c=0;c<cols*2;c++){const i=(r%rows)*cols+(c%cols);h+=polHTML(capOf(ids[i%n]),i*7+3);}
+    w.innerHTML=`<div class="plane" style="grid-template-columns:repeat(${cols*2},${CW}px);grid-auto-rows:${CH}px">${h}</div>`;return;}
+  const rows=[[],[],[]];for(let k=0;k<n||rows[2].length<6;k++)rows[k%3].push(ids[k%n]);
+  w.innerHTML=rows.map(r=>'<div class="track">'+[...r,...r].map((id,k)=>polHTML(capOf(id),id*37+k*13)).join('')+'</div>').join('');
+  WS.rows=$$('#wall .track').map((el,i)=>({el,x:WS.rows[i]?WS.rows[i].x:0,vx:0,v:i%2?-WALL_SPEED:WALL_SPEED,half:el.scrollWidth/2}));}
+/* gerak: jalan sendiri saat diam, mengikuti jari saat digeser, lalu meluncur dan melambat */
+function wallTick(){const idle=!WS.drag&&Date.now()>WS.idleAt,m=(v,b)=>((v%b)+b)%b;
+  if(WALL==='bebas'){const p=$('#wall .plane');if(p){if(!WS.drag){WS.ox+=WS.vx;WS.oy+=WS.vy;WS.vx*=.94;WS.vy*=.94;if(idle){WS.ox+=WALL_SPEED;WS.oy+=WALL_SPEED*.45;}}
+    p.style.transform=`translate(${-m(WS.ox,WS.bw)}px,${-m(WS.oy,WS.bh)}px)`;}}
+  else WS.rows.forEach(r=>{if(!(WS.drag&&WS.drag.row===r)){r.x+=r.vx;r.vx*=.94;if(idle)r.x+=r.v;}r.el.style.transform=`translateX(${-m(r.x,r.half||1)}px)`;});
+  requestAnimationFrame(wallTick);}
+function wallInit(){const w=$('#wall');
+  w.addEventListener('pointerdown',e=>{const t=e.target.closest('.track');WS.drag={sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,row:WS.rows.find(r=>r.el===t)||null};WS.moved=false;WS.vx=WS.vy=0;if(WS.drag.row)WS.drag.row.vx=0;w.classList.add('drag');});
+  addEventListener('pointermove',e=>{const d=WS.drag;if(!d)return;const dx=(e.clientX-d.lx)/SCALE,dy=(e.clientY-d.ly)/SCALE;d.lx=e.clientX;d.ly=e.clientY;
+    if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>16)WS.moved=true; // geseran = jari berpindah lebih dari 16 piksel dari titik awal; goyangan kecil tetap dihitung ketukan
+    if(WALL==='bebas'){WS.ox-=dx;WS.oy-=dy;WS.vx=-dx;WS.vy=-dy;}else if(d.row){d.row.x-=dx;d.row.vx=-dx;}});
+  const up=()=>{if(!WS.drag)return;WS.drag=null;WS.idleAt=Date.now()+2500;w.classList.toggle('drag',false);};
+  addEventListener('pointerup',up);addEventListener('pointercancel',up);wallTick();}
+/* sorotan: satu foto besar yang berganti sendiri tiap 3,5 detik */
+function rSpot(fresh){let c=capOf(spotId);if(!c){c=S.caps[0];spotId=c?c.id:0;}
+  $('#spotCard').classList.toggle('hold',Date.now()<holdUntil);
+  $('#spotPh').innerHTML=c?rawPh(c):'<div class="ph wait">Menunggu orang di antrean...</div>';
+  $('#spotAgo').textContent=c?ago(c.t):'';$('#spotClock').textContent=c?'pukul '+clock(c.t):'';
+  $('#spotNew').style.display=fresh?'block':'none';$('#spotYes').disabled=!c;
+  $$('#wall .pol').forEach(e=>e.classList.toggle('sel',+e.dataset.cap===spotId));
+  const b=$('#spotBar');b.classList.remove('run');void b.offsetWidth;b.classList.add('run');}
+function stepSpot(d,random){const n=S.caps.length;if(n<2)return;const i=S.caps.findIndex(c=>c.id===spotId);
+  let j=(i+d+n)%n;if(random)do{j=Math.floor(Math.random()*n);}while(j===i);spotId=S.caps[j].id;rSpot();}
+function rArea(){const c=S.cap,a=areaOf(S.view);
+  $('#bigPrev').innerHTML=resPh(c,a,!S.paid)+CAPTION(a);$('#origPh').innerHTML=rawPh(c);
+  $('#areas').innerHTML=AREAS.map(x=>`<div class="ar ${x.id===S.view?'view':''}" data-view="${x.id}">${resPh(c,x,false)}<span class="nm">${x.name}<button class="pk ${S.pick.includes(x.id)?'on':''}" data-pick="${x.id}">${S.pick.includes(x.id)?'✓ Dipilih':'+ Tambah'}</button></span></div>`).join('');
+  const n=S.pick.length;$('#priceInfo').textContent=n?`${n} foto dipilih${n<4?', tambah lagi lebih hemat':''}`:'Belum ada foto dipilih';
+  $('#priceTot').textContent=n?rp(PRICE[n]):'';$('#toBayar').disabled=!n;
+  /* selama hasil akhir area ini belum tiba, foto ditutup animasi tunggu */
+  const k=c.id+'|'+a.id,wait=AI.on&&!AI.done.has(k)&&!AI.fail.has(k);magic(wait||picking);
+  if(wait)aiBlend(c,a).then(u=>{if(!u)AI.fail.add(k);if(S.cap===c&&S.view===a.id&&$('#area').classList.contains('active'))rArea();});}
+const MAGIC=['Mounty lagi menata pemandangannya...','Cahaya dan warnanya sedang dipadukan...','Sebentar lagi, senyumnya jangan hilang ya...'];
+let magicT=null,magicI=0,picking=false;
+function magic(on){const el=$('#ai');if(on===el.classList.contains('on'))return;el.classList.toggle('on',on);clearInterval(magicT);
+  if(on){magicI=0;$('#aiTxt').textContent=MAGIC[0];magicT=setInterval(()=>{$('#aiTxt').textContent=MAGIC[++magicI%MAGIC.length];},2200);}}
+function rBayar(){const n=S.pick.length,add=$('#addFrame').checked?25000:0;
+  $('#orderName').textContent=n>1?`${n} foto siap dicetak`:'Foto kalian siap dicetak';
+  const pk=$('#picked');pk.className='picked n'+Math.min(n,4);
+  pk.innerHTML=S.pick.map((id,i)=>{const a=areaOf(id);return `<div class="frame" style="--r:${[-2,2.5,-1.5,2][i%4]}deg">${resPh(S.cap,a,true)}${CAPTION(a)}</div>`;}).join('');
+  $('#sumLines').innerHTML=S.pick.map(id=>`<div class="rowl item"><span>${areaOf(id).name}</span><span>cetak 4R</span></div>`).join('')+
+    `<div class="rowl"><span>${n} foto + softcopy</span><span>${rp(PRICE[n])}</span></div>`+(add?`<div class="rowl"><span>Bingkai kayu 4R</span><span>${rp(add)}</span></div>`:'');
+  $('#sumTot').textContent=rp(PRICE[n]+add);qr($('#qrPay'),PRICE[n]+add);}
+const needCap=()=>{if(!S.cap){S.cap=S.caps[0]||demoCaps()[0];S.pick=['danau'];S.view='danau';}if(!S.pick.length)S.pick=['danau'];};
+
+/* ---------- navigasi ---------- */
+[['cari','Foto kalian'],['area','Pilih area'],['bayar','Bayar'],['cetak','Cetak'],['scan','Scan QR']]
+ .forEach(([id,l])=>{const b=document.createElement('button');b.textContent=l;b.dataset.go=id;$('#nav').appendChild(b);});
+function go(id){
+  if(!$('#'+id))id='cari';
+  runId++;const run=runId;lbShow(false);clearInterval(progT);clearInterval(capT);clearInterval(spotT);$('#paid').classList.remove('on');magic(false);
+  if(id!=='cari')camStop();
+  $$('.screen').forEach(s=>s.classList.toggle('active',s.id===id));
+  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
+  if(id==='cari'){Object.assign(S,{cap:null,pick:['danau'],view:'danau',paid:false,order:null});left=480;holdUntil=0;spotT=setInterval(()=>{if(Date.now()>holdUntil)stepSpot(1,true);},3500);
+    if(CAM.state==='on'){rCaps();capT=setInterval(autoCapture,4000);}
+    else{CAM.state='loading';rCaps();camStart().then(ok=>{if(run!==runId){if(ok)camStop();return;}
+      CAM.state=ok?'on':'demo';if(ok){S.caps=S.caps.filter(c=>c.raw);capT=setInterval(autoCapture,4000);setTimeout(autoCapture,1200);}else if(!S.caps.length)S.caps=demoCaps();rCaps();});}}
+  if(id==='area'){needCap();rArea();}
+  if(id==='bayar'){needCap();rBayar(); // hasil akhir yang tiba belakangan langsung menggantikan gambar di layar ini
+    S.pick.forEach(p=>aiBlend(S.cap,areaOf(p)).then(u=>{if(u)$$('#picked img[data-comp]').forEach(im=>{if(im.dataset.comp.startsWith(S.cap.id+'|'+p+'|'))im.src=u;});}));}
+  if(id==='cetak'){needCap();S.paid=true;const list=S.pick.map(areaOf);
+    $('#stack').innerHTML=list.slice(0,3).reverse().map((a,k,arr)=>{const d=arr.length-1-k;
+      return `<div class="frame" data-zoom="${a.id}" style="transform:translate(-50%,-50%) translate(${d*30}px,${-d*20}px) rotate(${-2+d*4}deg)">${resPh(S.cap,a,false)}${CAPTION(a)}</div>`;}).join('')+'<span class="tip">Ketuk foto untuk melihat lebih besar</span>';
+    const ord=S.order,cap=S.cap,picks=S.pick.slice();
+    /* setelah hasil AI siap: tukar gambar di layar, lalu unggah foto final ke pesanan agar bisa diunduh lewat QR */
+    Promise.all(picks.map(p=>aiBlend(cap,areaOf(p)))).then(async()=>{
+      $$('#stack img[data-comp]').forEach(im=>{const [cid,aid]=im.dataset.comp.split('|'),u=AI.done.get(cid+'|'+aid);if(u)im.src=u;});
+      if(ord)for(const p of picks){try{await api(`orders/${ord.code}/photos`,{area:p,image:AI.done.get(cap.id+'|'+p)||await compose(cap,areaOf(p))});}catch(e){}}});
+    qrReal($('#qrSoft'),location.origin+(ord?'/hasil.html?o='+ord.code:'/'));$('#softCode').textContent=ord?'Kode: '+ord.code:'';let p=0;$('#prog').style.width='0';$('#doneE').textContent='Sedang mencetak';$('#doneT').textContent=`Yeay! ${list.length} foto kalian lagi dicetak.`;
+    progT=setInterval(()=>{p+=4;$('#prog').style.width=p+'%';if(p>=100){clearInterval(progT);$('#doneE').textContent='Selesai';$('#doneT').textContent='Sudah jadi! Ambil cetakannya di laci bawah.';}},200);}
+}
+/* animasi "AI bekerja" saat foto dipilih (simulasi; lihat catatan di README) */
+async function pickCap(c){if(!c)return;S.cap=c;S.view='danau';S.pick=['danau'];picking=true;go('area');const run=runId;
+  await Promise.all([Promise.all(AREAS.map(a=>compose(c,a))).catch(()=>{}),new Promise(r=>setTimeout(r,2400))]);
+  picking=false;if(run===runId)rArea();}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-wall],[data-lb],[data-zoom],[data-pick],[data-go],[data-cap],[data-view],[data-spot]');if(!t)return;const d=t.dataset;
+  if(d.lb){if(d.lb==='x')lbShow(false);else zoom(S.pick[(S.pick.indexOf(lbArea)+(+d.lb)+S.pick.length)%S.pick.length]);return;}
+  if(d.zoom){zoom(d.zoom);return;}
+  /* "+ Tambah" menambah atau mencabut satu area dari pesanan; minimal selalu ada satu */
+  if(d.pick){const k=S.pick.indexOf(d.pick);if(k>=0){if(S.pick.length>1)S.pick.splice(k,1);}else S.pick.push(d.pick);S.pick.sort((a,b)=>AREAS.indexOf(areaOf(a))-AREAS.indexOf(areaOf(b)));S.view=S.pick.includes(d.pick)?d.pick:S.pick[0];rArea();}
+  else if(d.go)go(d.go);
+  else if(d.wall){WALL=d.wall;try{localStorage.setItem('wall2',WALL);}catch(e){}rWall();}
+  else if(d.cap!==undefined){if(WS.moved)return;spotId=+d.cap;holdUntil=Date.now()+90000;rSpot();} // geseran bukan ketukan; foto yang diketuk bertahan 90 detik
+  else if(d.spot){holdUntil=Date.now()+8000;stepSpot(+d.spot);}
+  /* mengetuk area = memilihnya. Selama pesanan berisi satu foto, pilihan berpindah ke area yang diketuk */
+  else if(d.view){S.view=d.view;if(S.pick.length<=1)S.pick=[d.view];rArea();}
+});
+/* bagikan foto sebagai berkas gambar. Di ponsel/tablet membuka lembar berbagi (WhatsApp, Instagram, dll).
+   Bila perangkat tidak mendukung berbagi berkas, fotonya diunduh sebagai JPG. */
+async function shareFotos(ids){const c=S.cap,files=[];
+  for(const id of ids){const u=AI.done.get(c.id+'|'+id)||await compose(c,areaOf(id)),b=await (await fetch(u)).blob();files.push(new File([b],`we-dusun-bambu-${id}.jpg`,{type:'image/jpeg'}));}
+  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:'Foto WE Dusun Bambu'});return 'Foto dibagikan.';}}
+  catch(e){if(e&&e.name==='AbortError')return '';}
+  files.forEach(f=>{const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);});
+  return files.length>1?`${files.length} foto tersimpan sebagai berkas gambar.`:'Foto tersimpan sebagai berkas gambar.';}
+$('#shareBtn').onclick=async()=>{const b=$('#shareBtn');b.disabled=true;$('#shareMsg').textContent=await shareFotos(S.pick).catch(()=>'Gagal menyiapkan foto.');b.disabled=false;};
+$('#lbShare').onclick=async()=>{const b=$('#lbShare'),t=b.textContent;b.disabled=true;const m=await shareFotos([lbArea]).catch(()=>'Gagal menyiapkan foto.');b.disabled=false;b.textContent=m||t;setTimeout(()=>{b.textContent=t;},3000);};
+/* popup pratinjau foto hasil di layar Cetak */
+let lbArea='';
+const lbShow=on=>$('#lb').classList.toggle('on',on);
+async function zoom(id){lbArea=id;const a=areaOf(id),c=S.cap;$('#lbCap').textContent=a.name+(S.pick.length>1?`  (${S.pick.indexOf(id)+1} dari ${S.pick.length})`:'');
+  $$('#lb .lbp,#lb .lbn').forEach(b=>b.style.display=S.pick.length>1?'':'none');lbShow(true);
+  $('#lbImg').src=AI.done.get(c.id+'|'+id)||await compose(c,a);}
+$('#addFrame').onchange=rBayar;
+$('#spotYes').onclick=()=>pickCap(capOf(spotId));
+/* pembayaran DUMMY: buat pesanan di server lalu langsung tandai lunas. Tidak ada uang yang ditagih. */
+$('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;
+  try{const o=await api('orders',{areas:S.pick,contact:$('#contact').value,frame:$('#addFrame').checked});S.order=await api(`orders/${o.code}/pay`,{method:'dummy'});}
+  catch(e){S.order=null;}
+  b.disabled=false;$('#paidCode').textContent=S.order?'Kode pesanan: '+S.order.code:'Server pesanan tidak menjawab, lanjut tanpa softcopy.';$('#paid').classList.add('on');};
+$('#codeGo').onclick=async()=>{const code=$('#codeIn').value.trim().toUpperCase(),er=$('#codeErr');er.textContent='';
+  try{const r=await fetch('api/orders/'+encodeURIComponent(code));if(!r.ok)throw 0;location.href='hasil.html?o='+code;}catch(e){er.textContent='Kode tidak ditemukan. Periksa lagi 8 karakternya.';}};
+
+setInterval(()=>{if(!$('#cari').classList.contains('active')&&left>0)left--;
+  const t=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');$$('[data-timer]').forEach(e=>e.textContent=t);},1000);
+/* orientasi: ?mode=portrait atau ?mode=landscape memaksa; tanpa itu mengikuti bentuk layar.
+   ?kiosk menyembunyikan bilah "Peta layar" supaya halaman memenuhi layar kiosk. */
+const Q=new URLSearchParams(location.search),KIOSK=Q.has('kiosk'),NAVH=KIOSK?0:40;
+if(KIOSK)$('#nav').style.display='none';
+let MODE=Q.get('mode');
+/* tombol di bilah "Peta layar" untuk berpindah antara potret dan lanskap */
+const modeBtn=document.createElement('button');modeBtn.style.cssText='margin-left:14px;border:1px solid #5d665a;color:#fff';$('#nav').appendChild(modeBtn);
+modeBtn.onclick=()=>{MODE=document.body.classList.contains('portrait')?'landscape':'portrait';fit();};
+/* tiga tata letak: lanskap 1280x800, potret 800x1280, dan ponsel 430 x tinggi layar (otomatis bila lebar layar < 600) */
+let fitKey='';
+function fit(){const box=$('#fitbox'),vw=box.clientWidth,vh=box.clientHeight,m=MODE,M=!m&&vw<600&&vh>vw,P=M||(m?m==='portrait':vh>vw);
+  document.body.classList.toggle('portrait',P);document.body.classList.toggle('mobile',M);modeBtn.textContent=P?'Ubah ke lanskap':'Ubah ke potret';
+  const nav=(KIOSK||M)?0:NAVH;$('#nav').style.display=nav?'':'none';
+  const W=M?430:P?800:1280,H=M?Math.max(700,Math.round(430*vh/vw)):P?1280:800,k=Math.min(vw/W,(vh-nav)/H),st=$('#stage');SCALE=k;
+  st.style.width=W+'px';st.style.height=H+'px';st.style.transform=`translateX(-50%) scale(${k})`;st.style.top=Math.max(0,(vh-nav-H*k)/2)+'px';
+  const key=M?'m':P?'p':'l';if(key!==fitKey){const first=!fitKey;fitKey=key;if(!first&&$('#cari').classList.contains('active'))rWall();}}
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>fit());
+new MutationObserver(hydrate).observe($('#stage'),{childList:true,subtree:true});
+addEventListener('resize',fit);fit();wallInit();go(location.hash.slice(1)||'cari');
+</script>
+</body>
+</html>
