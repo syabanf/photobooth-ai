@@ -3,7 +3,7 @@
 - Kategori: clients
 - Port host: 4014
 - Domain: photobooth.reddie.id
-- Repo/git: -
+- Repo/git: https://github.com/syabanf/photobooth-ai (branch `main`)
 - Volume: ./design (situs statis, read-only), we-dusun-bambu-photobooth-data (cache nginx)
 - Database: -
 - Backup: /mnt/hdd1/backup/we-dusun-bambu-photobooth (jadwal: belum diatur)
@@ -53,3 +53,11 @@
 - `?kiosk` menyembunyikan bilah "Peta layar". Contoh untuk kiosk berdiri: `https://photobooth.reddie.id/?kiosk&mode=portrait`.
 - Dinding foto punya dua bentuk, keduanya bisa digeser dengan jari: `?wall=baris` (tiga baris, geser kiri-kanan) dan `?wall=bebas` (bidang tanpa ujung, geser ke segala arah). Tombol Baris/Bebas di pojok dinding menyimpan pilihan di browser itu.
 - Tata letak ponsel (panggung 430 x tinggi layar) aktif otomatis bila lebar layar di bawah 600 piksel dan posisinya tegak. Zoom halaman dikunci dan bilah "Peta layar" disembunyikan di ponsel.
+
+## Berkas yang TIDAK ikut repo
+Sengaja diabaikan `.gitignore` karena berisi rahasia atau data tamu. Di server tetap ada:
+
+- `.env` — kunci `OPENAI_API_KEY` dan setelan lain. Salin dari `.env.example`, lalu isi sendiri.
+- `data/` — `photobooth.db` (SQLite pesanan), `data/orders/<kode>/` (foto tamu), `data/ai/` (cache hasil AI + hitungan harian).
+
+Untuk memasang di mesin baru: clone repo, `cp .env.example .env`, isi `OPENAI_API_KEY`, buat `data/`, lalu `project-up`.
