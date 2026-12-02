@@ -72,6 +72,16 @@
 - Dinding foto punya dua bentuk, keduanya bisa digeser dengan jari: `?wall=baris` (tiga baris, geser kiri-kanan) dan `?wall=bebas` (bidang tanpa ujung, geser ke segala arah). Tombol Baris/Bebas di pojok dinding menyimpan pilihan di browser itu.
 - Tata letak ponsel (panggung 430 x tinggi layar) aktif otomatis bila lebar layar di bawah 600 piksel dan posisinya tegak. Zoom halaman dikunci dan bilah "Peta layar" disembunyikan di ponsel.
 
+## Server LAN dengan HTTPS
+Untuk satu komputer yang menjadi server di jaringan lokal kiosk. Kamera browser butuh HTTPS.
+
+1. `sh scripts/make-cert.sh` membuat `certs/ca.crt` (root CA lokal) dan `certs/server.crt` untuk IP komputer ini, `<nama>.local`, dan `localhost`. Jalankan lagi kalau IP berubah, lalu `docker compose restart app`. CA lama dipakai ulang.
+2. Tambahkan `COMPOSE_FILE=docker-compose.yml:docker-compose.lan.yml` ke `.env`, lalu `docker compose up -d`. nginx membuka port 80 dan 443 (`nginx/https.conf`). Port 80 mengarahkan semua halaman ke HTTPS.
+3. Di tiap kiosk, buka `http://<IP-server>/ca.crt`, pasang sertifikatnya, lalu percayai. Di iPad: Pengaturan > Umum > VPN & Manajemen Perangkat untuk memasang, lalu Umum > Mengenai > Pengaturan Kepercayaan Sertifikat untuk mengaktifkan. Tanpa itu, browser menampilkan peringatan sertifikat.
+4. Buka `https://<IP-server>/`.
+
+QR softcopy di layar Cetak memakai alamat yang sama, jadi ponsel tamu juga harus berada di jaringan itu dan akan melihat peringatan sertifikat. Server produksi tidak memakai `docker-compose.lan.yml`.
+
 ## Berkas yang TIDAK ikut repo
 Sengaja diabaikan `.gitignore` karena berisi rahasia atau data tamu. Di server tetap ada:
 

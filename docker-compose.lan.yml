@@ -1,0 +1,14 @@
+# Tambahan untuk menjadikan satu komputer server LAN dengan HTTPS.
+# Aktif bila .env berisi COMPOSE_FILE=docker-compose.yml:docker-compose.lan.yml.
+# Server produksi (cloudflared ke 127.0.0.1:4014) tidak memakai file ini.
+# Sertifikat: sh scripts/make-cert.sh
+services:
+  app:
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/https.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider --no-check-certificate https://127.0.0.1/"]
