@@ -28,7 +28,7 @@ done
 openssl req -newkey rsa:2048 -nodes -sha256 -subj "/CN=$host.local" \
   -keyout certs/server.key -out certs/server.csr
 # 825 hari: batas maksimal yang diterima Safari dan iOS.
-printf 'subjectAltName=%s\nbasicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' "$san" > certs/server.ext
+printf 'subjectAltName=%s\nbasicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n' "$san" > certs/server.ext
 openssl x509 -req -in certs/server.csr -CA certs/ca.crt -CAkey certs/ca.key -CAcreateserial \
   -days 825 -sha256 -extfile certs/server.ext -out certs/server.crt
 rm -f certs/server.csr certs/server.ext

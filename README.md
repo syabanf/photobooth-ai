@@ -80,6 +80,8 @@ Untuk satu komputer yang menjadi server di jaringan lokal kiosk. Kamera browser 
 3. Di tiap kiosk, buka `http://<IP-server>/ca.crt`, pasang sertifikatnya, lalu percayai. Di iPad: Pengaturan > Umum > VPN & Manajemen Perangkat untuk memasang, lalu Umum > Mengenai > Pengaturan Kepercayaan Sertifikat untuk mengaktifkan. Tanpa itu, browser menampilkan peringatan sertifikat.
 4. Buka `https://<IP-server>/`.
 
+Kamera RTSP di server Mac: VM Colima tidak bisa menjangkau perangkat LAN lain, jadi `docker-compose.lan.yml` mematikan service `cam` dan agen kamera jalan langsung di Mac. Pasang sekali dengan `sh scripts/install-cam-agent.sh` (butuh `python3` dan `ffmpeg` dari Homebrew). Skrip itu menyalin `camera/agent.py`, `certs/ca.crt`, dan `CAMERA_TOKEN` ke `~/Library/Application Support/we-photobooth/` karena launchd tidak boleh membaca `~/Documents`, lalu memasang LaunchAgent yang menyala saat login dan hidup lagi bila mati. Jalankan ulang skrip itu setelah `agent.py`, token, atau CA berubah. Log: `~/Library/Logs/we-photobooth-cam.log`.
+
 QR softcopy di layar Cetak memakai alamat yang sama, jadi ponsel tamu juga harus berada di jaringan itu dan akan melihat peringatan sertifikat. Server produksi tidak memakai `docker-compose.lan.yml`.
 
 ## Berkas yang TIDAK ikut repo

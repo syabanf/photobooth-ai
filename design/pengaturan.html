@@ -97,7 +97,7 @@ ol li{margin-top:6px}
           </div>
           <div class="half">
             <div><label for="user">Nama pengguna</label><input id="user" type="text" autocomplete="off"></div>
-            <div><label for="pass">Kata sandi</label><input id="pass" type="password" autocomplete="new-password"></div>
+            <div><label for="pass">Kata sandi</label><input id="pass" type="text" autocomplete="off" spellcheck="false"></div>
           </div>
           <label for="path">Jalur stream</label>
           <input id="path" type="text" class="url" placeholder="/Streaming/Channels/101" autocomplete="off">
@@ -136,7 +136,7 @@ ol li{margin-top:6px}
   </section>
 </main>
 <script>
-const $=s=>document.querySelector(s),MASK='********';
+const $=s=>document.querySelector(s);
 let PIN='';try{PIN=sessionStorage.getItem('wedb-pin')||'';}catch(e){}
 const call=async(body)=>{const r=await fetch('api/camera/settings',{method:body?'POST':'GET',cache:'no-store',
   headers:{'X-Admin-Pin':PIN,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
@@ -145,7 +145,7 @@ const call=async(body)=>{const r=await fetch('api/camera/settings',{method:body?
   return j;};
 
 /* alamat RTSP <-> kolom formulir */
-const enc=s=>s===MASK?s:encodeURIComponent(s),dec=s=>{try{return decodeURIComponent(s);}catch(e){return s;}};
+const enc=encodeURIComponent,dec=s=>{try{return decodeURIComponent(s);}catch(e){return s;}};
 function build(){const h=$('#host').value.trim();if(!h){$('#url').value='';return;}
   const u=$('#user').value,p=$('#pass').value,port=$('#port').value.trim();let path=$('#path').value.trim();if(path&&path[0]!=='/')path='/'+path;
   $('#url').value='rtsp://'+(u?enc(u)+(p?':'+enc(p):'')+'@':'')+h+(port?':'+port:'')+path;}

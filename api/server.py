@@ -39,7 +39,6 @@ import sqlite3
 import threading
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -66,7 +65,6 @@ LOCK = threading.Lock()
 CAM_DEFAULT = {"source": "kiosk", "rtsp_url": "", "transport": "tcp", "interval": 10, "mirror": False, "keep": 60}
 CAM_STATUS = {"state": "idle", "message": "", "at": 0, "last_frame": 0, "seen": 0}  # seen = agen terakhir bertanya
 PIN_FAILS = []
-MASK = "********"
 
 # harga contoh, sama dengan tabel di design/index.html
 PRICE_STEPS = [25000, 45000, 60000, 75000]
@@ -114,42 +112,15 @@ def cam_save(cfg):
     os.replace(tmp, CAM_FILE)
 
 
-def mask_url(url):
-    """Alamat RTSP dengan kata sandi diganti bintang, aman untuk ditampilkan."""
-    try:
-        p = urllib.parse.urlsplit(url)
-        if p.password is None:
-            return url
-        host = p.netloc.rsplit("@", 1)[1]
-        return urllib.parse.urlunsplit((p.scheme, "%s:%s@%s" % (p.username or "", MASK, host), p.path, p.query, ""))
-    except ValueError:
-        return ""
-
-
-def unmask_url(new, old):
-    """Halaman pengaturan mengirim balik bintang bila kata sandi tidak diubah: pakai yang tersimpan."""
-    try:
-        p, o = urllib.parse.urlsplit(new), urllib.parse.urlsplit(old)
-        if p.password != MASK or o.password is None:
-            return new
-        host = p.netloc.rsplit("@", 1)[1]
-        raw_old = o.netloc.rsplit("@", 1)[0].split(":", 1)[1]
-        return urllib.parse.urlunsplit((p.scheme, "%s:%s@%s" % (p.username or "", raw_old, host), p.path, p.query, ""))
-    except (ValueError, IndexError):
-        return new
-
-
 def cam_validate(req, old):
     cfg = dict(old)
     src = req.get("source")
     if src not in ("kiosk", "rtsp"):
         raise ValueError("sumber kamera harus kiosk atau rtsp")
     cfg["source"] = src
-    url = unmask_url(str(req.get("rtsp_url") or "").strip(), old["rtsp_url"])
+    url = str(req.get("rtsp_url") or "").strip()
     if url and not re.match(r"^rtsps?://[^\s\"'<>\\]{3,480}$", url):
         raise ValueError("alamat harus diawali rtsp:// dan tanpa spasi")
-    if MASK in url:
-        raise ValueError("isi kata sandi kamera")
     if src == "rtsp" and not url:
         raise ValueError("alamat RTSP belum diisi")
     cfg["rtsp_url"] = url
@@ -407,7 +378,6 @@ class H(BaseHTTPRequestHandler):
             if not self.admin():
                 return
             cfg = cam_load()
-            cfg["rtsp_url"] = mask_url(cfg["rtsp_url"])
             return self.send(200, {"settings": cfg, "status": cam_status(), "agent_ready": bool(CAMERA_TOKEN)})
         if path == "/api/admin/summary":
             return self.send(200, admin_summary()) if self.admin() else None
@@ -469,7 +439,6 @@ class H(BaseHTTPRequestHandler):
             cam_save(cfg)
             if cfg["source"] != "rtsp":
                 CAM_STATUS.update(state="idle", message="")
-            cfg["rtsp_url"] = mask_url(cfg["rtsp_url"])
             return self.send(200, {"settings": cfg, "status": cam_status(), "agent_ready": bool(CAMERA_TOKEN)})
         if path == "/api/camera/status":
             if not self.agent():

@@ -12,3 +12,9 @@ services:
       - ./certs:/etc/nginx/certs:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider --no-check-certificate https://127.0.0.1/"]
+
+  # Di Mac, VM Colima tidak bisa menjangkau perangkat LAN lain (izin Local Network macOS),
+  # jadi agen kamera jalan langsung di host lewat scripts/cam-agent.sh. Container ini hanya
+  # menyala bila diminta: docker compose --profile cam-container up -d
+  cam:
+    profiles: ["cam-container"]
