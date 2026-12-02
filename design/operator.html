@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dasbor operator · WE Photo Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#194E76;--moss:#5A975E;--moss-d:#3D7243;--ink:#414042;--mute:#77787A;--line:#DCE8EE;--sand:#E9F6FC;--copper:#D83E39;--sun:#F3D03E;--orange:#F18B33}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:var(--sand);min-height:100vh;font-size:14px;line-height:1.5}
+header{background:#fff;padding:12px 24px 18px;display:flex;align-items:center;gap:16px;position:relative;flex-wrap:wrap}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,#F38786 0 20%,#F6BC93 20% 40%,#FCE47E 40% 60%,#5A975E 60% 80%,#73CDEE 80% 100%)}
+header img{height:48px}
+header .ttl b{display:block;font-size:17px;color:var(--navy);line-height:1.2}
+header .ttl span{font-size:12px;color:var(--mute)}
+.grow{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;background:#EEF6EE;color:var(--moss-d);font-weight:600;font-size:13px}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--moss);animation:pulse 1.8s infinite}
+.pill.warn{background:#FDF3E7;color:#A85A12}.pill.warn i{background:var(--orange);animation:none}
+@keyframes pulse{50%{opacity:.35}}
+.link{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:999px;background:var(--sand);color:var(--navy);font-weight:600;font-size:13px;text-decoration:none}
+.link:hover,.link:focus-visible{background:#D5ECF7;outline:0}
+main{max-width:1180px;margin:0 auto;padding:22px 16px 56px}
+.card{background:#fff;border-radius:18px;padding:18px 20px;box-shadow:0 8px 24px rgba(30,60,80,.08)}
+h2{font-size:15px;color:var(--navy);margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.kpi small{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.kpi b{display:block;font-size:28px;letter-spacing:-.5px;line-height:1.25;color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--mute)}
+.kpi.main{background:var(--navy)}.kpi.main small,.kpi.main span{color:#BFE3F5}.kpi.main b{color:#fff}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;margin-bottom:14px;align-items:stretch}
+.bars{display:flex;align-items:flex-end;gap:6px;height:170px;padding-top:18px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;min-width:0}
+.bars i{display:block;width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:var(--moss);min-height:3px}
+.bars i.zero{background:var(--line)}
+.bars i.now{background:var(--navy)}
+.bars em{font-style:normal;font-size:11px;font-weight:600;height:14px;color:var(--ink)}
+.bars span{font-size:10px;color:var(--mute)}
+.hint{font-size:12px;color:var(--mute);margin-top:10px}
+.sys{list-style:none}
+.sys li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
+.sys li:last-child{border:0}
+.sys i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:6px;background:#B9C4CA}
+.sys i.ok{background:var(--moss)}.sys i.warn{background:var(--orange)}.sys i.err{background:var(--copper)}
+.sys b{display:block;font-size:13px}.sys span{font-size:12px;color:var(--mute)}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:620px}
+th{text-align:left;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td code{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;letter-spacing:.5px}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600}
+.tag.paid{background:#EEF6EE;color:var(--moss-d)}.tag.pending{background:#FDF3E7;color:#A85A12}
+td a{color:var(--navy);font-weight:600;text-decoration:none}
+.empty{padding:26px;text-align:center;color:var(--mute)}
+#gate{max-width:420px;margin:40px auto 0}
+#gate label{display:block;font-weight:600;font-size:13px;margin:14px 0 6px}
+#gate input{width:100%;height:46px;border:2px solid var(--line);border-radius:12px;padding:0 14px;font:inherit}
+#gate input:focus{outline:0;border-color:var(--moss)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 26px;border-radius:999px;border:0;background:var(--moss);color:#fff;font:inherit;font-weight:700;box-shadow:0 4px 0 var(--moss-d);cursor:pointer;margin-top:18px}
+#pinMsg{color:var(--copper);font-size:13px;font-weight:500;margin-left:12px}
+[hidden]{display:none!important}
+@media(max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}header .ttl span{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <img src="img/brand/logo.png" alt="WE">
+  <div class="ttl"><b>Dasbor operator</b><span>WE Photo Studio · Dusun Bambu</span></div>
+  <span class="grow"></span>
+  <span class="pill" id="pill" hidden><i></i><span id="pillTxt">Sistem berjalan</span></span>
+  <a class="link" href="./">Halaman kiosk</a>
+  <a class="link" href="pengaturan.html">Pengaturan kamera</a>
+</header>
+<main>
+  <section id="gate" class="card">
+    <h2>Masuk operator</h2>
+    <form id="pinForm">
+      <label for="pin">PIN admin</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" required>
+      <button class="btn">Masuk</button><span id="pinMsg"></span>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="kpis">
+      <div class="card kpi main"><small>Pendapatan hari ini</small><b id="kRev">Rp 0</b><span id="kRevSub"></span></div>
+      <div class="card kpi"><small>Pesanan lunas</small><b id="kPaid">0</b><span id="kPaidSub"></span></div>
+      <div class="card kpi"><small>Foto dicetak</small><b id="kPhotos">0</b><span id="kPhotosSub"></span></div>
+      <div class="card kpi"><small>Menunggu bayar</small><b id="kPend">0</b><span>pesanan belum lunas hari ini</span></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h2>Pesanan lunas per jam, hari ini</h2><div class="bars" id="bars" role="img" aria-label="Grafik pesanan lunas per jam"></div><p class="hint" id="upd"></p></div>
+      <div class="card"><h2>Status sistem</h2><ul class="sys" id="sys"></ul></div>
+    </div>
+    <div class="card"><h2>Pesanan terbaru</h2><div class="tblwrap" id="orders"></div></div>
+  </section>
+</main>
+<script>
+const $=s=>document.querySelector(s),rp=n=>'Rp '+Number(n).toLocaleString('id-ID');
+const NAMES={danau:'Tepi Danau',saung:'Saung Senja',sarang:'Sarang Burung',api:'Api Malam',saungdanau:'Saung Danau',bunga:'Taman Bunga',sawah:'Kampung Sawah',arena:'Arena Seluncur',seluncur:'Seluncur Raksasa',airterjun:'Air Terjun',perahu:'Naik Perahu',malam:'Seluncur Malam'};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let PIN='';try{PIN=sessionStorage.getItem('wedb-pin')||'';}catch(e){}
+async function load(){const r=await fetch('api/admin/summary',{cache:'no-store',headers:{'X-Admin-Pin':PIN}});let j={};try{j=await r.json();}catch(e){}
+  if(!r.ok)throw Object.assign(new Error(j.error||(r.status===404?'Backend belum diperbarui.':'Server tidak menjawab ('+r.status+')')),{status:r.status});return j;}
+
+function render(d){const t=d.today,s=d.system,cam=s.camera;
+  $('#kRev').textContent=rp(t.revenue);$('#kRevSub').textContent='total sejak awal '+rp(d.all_time.revenue);
+  $('#kPaid').textContent=t.paid;$('#kPaidSub').textContent=t.paid?'rata-rata '+rp(Math.round(t.revenue/t.paid))+' per pesanan':'belum ada pesanan lunas';
+  $('#kPhotos').textContent=t.photos;$('#kPhotosSub').textContent=t.frames+' dengan bingkai kayu';
+  $('#kPend').textContent=t.pending;
+  /* grafik batang: jam buka 08-20, melebar bila ada pesanan di luar jam itu */
+  const hr=new Date().getHours();let a=8,b=20;d.hours.forEach((n,h)=>{if(n){a=Math.min(a,h);b=Math.max(b,h);}});const max=Math.max(1,...d.hours);
+  $('#bars').innerHTML=d.hours.map((n,h)=>h<a||h>b?'':`<div><em>${n||''}</em><i class="${n?(h===hr?'now':''):'zero'}" style="height:${n?Math.max(6,n/max*100):0}%"></i><span>${String(h).padStart(2,'0')}</span></div>`).join('');
+  $('#upd').textContent='Diperbarui '+new Date().toLocaleTimeString('id-ID')+'. Halaman memuat ulang data tiap 10 detik.';
+  const camLine=cam.source!=='rtsp'?['ok','Webcam kiosk','Kamera hidup di perangkat kiosk']:!cam.agent_alive?['err','Kamera RTSP','Agen kamera tidak berjalan']:cam.state==='error'?['err','Kamera RTSP','Gagal tersambung: '+(cam.message||'kamera tidak menjawab')]:cam.state==='ok'&&cam.frame_age!==null&&cam.frame_age<60?['ok','Kamera RTSP','Tersambung, foto terakhir '+cam.frame_age+' detik lalu']:['warn','Kamera RTSP','Menyambung ke kamera'];
+  const ai=s.ai,aiPct=ai.limit?Math.round(ai.used/ai.limit*100):0;
+  const rows=[camLine,
+    !ai.on?['err','AI penyatu foto','Kunci AI belum diisi']:[aiPct>=100?'err':aiPct>=80?'warn':'ok','AI penyatu foto',`${ai.used} dari ${ai.limit} foto hari ini (${aiPct}%)`],
+    ['warn','Pembayaran QRIS',s.payment==='dummy'?'Mode simulasi, belum menagih uang':'Aktif'],
+    ['warn','Printer','Belum terhubung, layar cetak masih animasi'],
+    ['ok','Softcopy','Tautan unduh aktif lewat QR dan kode pesanan']];
+  $('#sys').innerHTML=rows.map(([c,n,m])=>`<li><i class="${c}"></i><div><b>${n}</b><span>${esc(m)}</span></div></li>`).join('');
+  const bad=rows.filter(r=>r[0]==='err').length;$('#pill').hidden=false;$('#pill').className='pill'+(bad?' warn':'');$('#pillTxt').textContent=bad?bad+' bagian perlu dicek':'Sistem berjalan';
+  $('#orders').innerHTML=d.orders.length?`<table><thead><tr><th>Waktu</th><th>Kode</th><th>Area</th><th class="num">Total</th><th>Status</th><th>Softcopy</th></tr></thead><tbody>${d.orders.map(o=>{
+    const dt=new Date(o.created),same=o.created.slice(0,10)===d.date;
+    return `<tr><td>${same?'':dt.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+', '}${dt.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</td><td><code>${esc(o.code)}</code></td><td>${o.areas.map(a=>esc(NAMES[a]||a)).join(', ')}${o.frame?' + bingkai':''}</td><td class="num">${rp(o.total)}</td><td><span class="tag ${o.status==='paid'?'paid':'pending'}">${o.status==='paid'?'Lunas':'Menunggu'}</span></td><td>${o.status==='paid'?`<a href="hasil.html?o=${esc(o.code)}" target="_blank" rel="noopener">Buka</a>`:''}</td></tr>`;}).join('')}</tbody></table>`:'<p class="empty">Belum ada pesanan.</p>';}
+
+async function start(){const d=await load();$('#gate').hidden=true;$('#app').hidden=false;render(d);setInterval(()=>load().then(render).catch(()=>{$('#pill').className='pill warn';$('#pillTxt').textContent='Server tidak menjawab';}),10000);}
+$('#pinForm').addEventListener('submit',async e=>{e.preventDefault();PIN=$('#pin').value.trim();$('#pinMsg').textContent='';
+  try{await start();try{sessionStorage.setItem('wedb-pin',PIN);}catch(e){}}catch(err){$('#pinMsg').textContent=err.message;}});
+if(PIN)start().catch(()=>{PIN='';});
+</script>
+</body>
+</html>

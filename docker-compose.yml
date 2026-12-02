@@ -52,5 +52,33 @@ services:
       timeout: 5s
       retries: 3
 
+  # Agen kamera RTSP: membuka stream kamera dengan ffmpeg dan mengirim frame ke api.
+  # Alamat kamera diatur di /pengaturan.html. Tanpa build: ffmpeg dipasang saat container pertama kali jalan.
+  cam:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "command -v ffmpeg >/dev/null || apk add --no-cache ffmpeg >/dev/null; exec python -u /app/agent.py"]
+    environment:
+      TZ: Asia/Jakarta
+      API_BASE: http://api:8000
+      CAMERA_TOKEN: ${CAMERA_TOKEN:-}
+    volumes:
+      - ./camera:/app:ro
+    depends_on:
+      - api
+    cpus: 1.0
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "find /tmp/agent.alive -mmin -1 | grep -q ."]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
 volumes:
   we-dusun-bambu-photobooth-data:

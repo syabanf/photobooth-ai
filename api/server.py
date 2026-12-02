@@ -13,19 +13,33 @@ Pesanan (pembayaran masih DUMMY, tidak ada uang yang ditagih):
   POST /api/orders/<kode>/photos       {"area":"danau","image":"data:image/jpeg;base64,..."}  (setelah lunas)
   GET  /api/orders/<kode>/photo/<area>.jpg
 
+Kamera antrean lewat RTSP (browser tidak bisa membuka RTSP, jadi camera/agent.py yang mengambil frame):
+  GET  /api/camera                     sumber aktif + status, tanpa alamat kamera
+  GET  /api/camera/settings            (header X-Admin-Pin) pengaturan, kata sandi kamera disamarkan
+  POST /api/camera/settings            (header X-Admin-Pin) simpan pengaturan
+  GET  /api/camera/agent               (header X-Camera-Token) pengaturan lengkap untuk agen
+  POST /api/camera/status              (header X-Camera-Token) laporan agen
+  POST /api/captures                   (header X-Camera-Token) badan = JPEG satu frame
+  GET  /api/captures                   daftar frame terbaru
+  GET  /api/captures/<id>.jpg
+
 Data: SQLite di /data/photobooth.db, foto pesanan di /data/orders/<kode>/<area>.jpg,
-cache AI di /data/ai/<sha256>.jpg, hitungan AI harian di /data/ai/count-YYYYMMDD.txt.
+cache AI di /data/ai/<sha256>.jpg, hitungan AI harian di /data/ai/count-YYYYMMDD.txt,
+pengaturan kamera di /data/camera.json, frame kamera di /data/captures/<id>.jpg.
 """
 import base64
 import datetime
 import hashlib
+import hmac
 import json
 import os
 import re
 import secrets
 import sqlite3
 import threading
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,13 +50,23 @@ QUALITY = os.environ.get("OPENAI_IMAGE_QUALITY", "medium").strip()
 SIZE = os.environ.get("OPENAI_IMAGE_SIZE", "1536x1024").strip()
 DAILY_LIMIT = int(os.environ.get("AI_DAILY_LIMIT", "150"))
 PAYMENT_MODE = os.environ.get("PAYMENT_MODE", "dummy").strip()
+ADMIN_PIN = os.environ.get("ADMIN_PIN", "").strip()
+CAMERA_TOKEN = os.environ.get("CAMERA_TOKEN", "").strip()
 MAX_BYTES = 6 * 1024 * 1024
-DATA = "/data"
+DATA = os.environ.get("DATA_DIR", "/data")
 AI_DIR = DATA + "/ai"
 ORDER_DIR = DATA + "/orders"
+CAP_DIR = DATA + "/captures"
+CAM_FILE = DATA + "/camera.json"
 DB_PATH = DATA + "/photobooth.db"
-IMG_DIR = "/site/img"
+IMG_DIR = os.environ.get("IMG_DIR", "/site/img")
 LOCK = threading.Lock()
+
+# kamera: "kiosk" = webcam di perangkat kiosk (lewat browser), "rtsp" = kamera IP lewat agen
+CAM_DEFAULT = {"source": "kiosk", "rtsp_url": "", "transport": "tcp", "interval": 4, "mirror": False, "keep": 60}
+CAM_STATUS = {"state": "idle", "message": "", "at": 0, "last_frame": 0, "seen": 0}  # seen = agen terakhir bertanya
+PIN_FAILS = []
+MASK = "********"
 
 # harga contoh, sama dengan tabel di design/index.html
 PRICE_STEPS = [25000, 45000, 60000, 75000]
@@ -67,8 +91,97 @@ PROMPT = (
     "Do not add people, text, logos, watermarks or borders. Location: {area}, Dusun Bambu, Indonesia."
 )
 
-for d in (AI_DIR, ORDER_DIR):
+for d in (AI_DIR, ORDER_DIR, CAP_DIR):
     os.makedirs(d, exist_ok=True)
+
+
+# ---------- kamera ----------
+def cam_load():
+    cfg = dict(CAM_DEFAULT)
+    try:
+        with open(CAM_FILE) as f:
+            cfg.update({k: v for k, v in json.load(f).items() if k in CAM_DEFAULT})
+    except (OSError, ValueError):
+        pass
+    return cfg
+
+
+def cam_save(cfg):
+    tmp = CAM_FILE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(cfg, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, CAM_FILE)
+
+
+def mask_url(url):
+    """Alamat RTSP dengan kata sandi diganti bintang, aman untuk ditampilkan."""
+    try:
+        p = urllib.parse.urlsplit(url)
+        if p.password is None:
+            return url
+        host = p.netloc.rsplit("@", 1)[1]
+        return urllib.parse.urlunsplit((p.scheme, "%s:%s@%s" % (p.username or "", MASK, host), p.path, p.query, ""))
+    except ValueError:
+        return ""
+
+
+def unmask_url(new, old):
+    """Halaman pengaturan mengirim balik bintang bila kata sandi tidak diubah: pakai yang tersimpan."""
+    try:
+        p, o = urllib.parse.urlsplit(new), urllib.parse.urlsplit(old)
+        if p.password != MASK or o.password is None:
+            return new
+        host = p.netloc.rsplit("@", 1)[1]
+        raw_old = o.netloc.rsplit("@", 1)[0].split(":", 1)[1]
+        return urllib.parse.urlunsplit((p.scheme, "%s:%s@%s" % (p.username or "", raw_old, host), p.path, p.query, ""))
+    except (ValueError, IndexError):
+        return new
+
+
+def cam_validate(req, old):
+    cfg = dict(old)
+    src = req.get("source")
+    if src not in ("kiosk", "rtsp"):
+        raise ValueError("sumber kamera harus kiosk atau rtsp")
+    cfg["source"] = src
+    url = unmask_url(str(req.get("rtsp_url") or "").strip(), old["rtsp_url"])
+    if url and not re.match(r"^rtsps?://[^\s\"'<>\\]{3,480}$", url):
+        raise ValueError("alamat harus diawali rtsp:// dan tanpa spasi")
+    if MASK in url:
+        raise ValueError("isi kata sandi kamera")
+    if src == "rtsp" and not url:
+        raise ValueError("alamat RTSP belum diisi")
+    cfg["rtsp_url"] = url
+    cfg["transport"] = "udp" if req.get("transport") == "udp" else "tcp"
+    cfg["interval"] = max(2, min(60, int(req.get("interval") or 4)))
+    cfg["keep"] = max(20, min(200, int(req.get("keep") or 60)))
+    cfg["mirror"] = bool(req.get("mirror"))
+    return cfg
+
+
+def cam_status():
+    s = dict(CAM_STATUS)
+    # agen membaca pengaturan tiap 5 detik; diam lebih dari 30 detik berarti agen mati
+    s["agent_alive"] = time.time() - s.pop("seen") < 30
+    s["frame_age"] = int(time.time() - s["last_frame"]) if s["last_frame"] else None
+    return s
+
+
+def cap_list(limit=30):
+    try:
+        ids = sorted((f[:-4] for f in os.listdir(CAP_DIR) if re.match(r"^\d{13}\.jpg$", f)), reverse=True)
+    except OSError:
+        ids = []
+    return ids[:limit]
+
+
+def cap_prune(keep):
+    for old in cap_list(10000)[keep:]:
+        try:
+            os.remove(os.path.join(CAP_DIR, old + ".jpg"))
+        except OSError:
+            pass
 
 
 def db():
@@ -178,10 +291,37 @@ def order_json(row):
     }
 
 
+def admin_summary():
+    """Ringkasan untuk dasbor operator: angka hari ini, pesanan per jam, 25 pesanan terakhir, status sistem."""
+    today = datetime.date.today().isoformat()
+    with db() as c:
+        rows = c.execute("SELECT * FROM orders ORDER BY created DESC LIMIT 400").fetchall()
+        total_paid = c.execute("SELECT COUNT(*), COALESCE(SUM(total),0) FROM orders WHERE status='paid'").fetchone()
+    day = [r for r in rows if r["created"].startswith(today)]
+    paid = [r for r in day if r["status"] == "paid"]
+    hours = [0] * 24
+    for r in paid:
+        hours[int(r["created"][11:13])] += 1
+    cfg = cam_load()
+    return {
+        "date": today, "now": now(),
+        "today": {"orders": len(day), "paid": len(paid), "pending": len(day) - len(paid),
+                  "revenue": sum(r["total"] for r in paid), "photos": sum(len(json.loads(r["areas"])) for r in paid),
+                  "frames": sum(1 for r in paid if r["frame"])},
+        "all_time": {"paid": total_paid[0], "revenue": total_paid[1]},
+        "hours": hours,
+        "orders": [{"code": r["code"], "created": r["created"], "status": r["status"], "total": r["total"],
+                    "areas": json.loads(r["areas"]), "frame": bool(r["frame"]), "contact": bool(r["contact"])} for r in rows[:25]],
+        "system": {"camera": dict(cam_status(), source=cfg["source"]), "ai": {"on": bool(KEY), "used": used(), "limit": DAILY_LIMIT},
+                   "payment": PAYMENT_MODE, "captures": len(cap_list(10000))},
+    }
+
+
 R_ORDER = re.compile(r"^/api/orders/([A-Z2-9]{8})$")
 R_PAY = re.compile(r"^/api/orders/([A-Z2-9]{8})/pay$")
 R_PHOTOS = re.compile(r"^/api/orders/([A-Z2-9]{8})/photos$")
 R_PHOTO = re.compile(r"^/api/orders/([A-Z2-9]{8})/photo/([a-z0-9]+)\.jpg$")
+R_CAP = re.compile(r"^/api/captures/(\d{13})\.jpg$")
 
 
 class H(BaseHTTPRequestHandler):
@@ -206,12 +346,90 @@ class H(BaseHTTPRequestHandler):
         with db() as c:
             return c.execute("SELECT * FROM orders WHERE code=?", (code,)).fetchone()
 
+    def admin(self):
+        """True bila PIN admin benar; kalau tidak, jawaban galat sudah dikirim."""
+        if not ADMIN_PIN:
+            self.send(503, {"error": "ADMIN_PIN belum diisi di .env"})
+            return False
+        t = time.time()
+        with LOCK:
+            PIN_FAILS[:] = [x for x in PIN_FAILS if t - x < 300]
+            if len(PIN_FAILS) >= 8:
+                self.send(429, {"error": "terlalu banyak PIN salah, coba lagi 5 menit lagi"})
+                return False
+            if not hmac.compare_digest(self.headers.get("X-Admin-Pin", "").encode(), ADMIN_PIN.encode()):
+                PIN_FAILS.append(t)
+                self.send(401, {"error": "PIN salah"})
+                return False
+        return True
+
+    def agent(self):
+        if not CAMERA_TOKEN:
+            self.send(503, {"error": "CAMERA_TOKEN belum diisi di .env"})
+            return False
+        if not hmac.compare_digest(self.headers.get("X-Camera-Token", "").encode(), CAMERA_TOKEN.encode()):
+            self.send(401, {"error": "token kamera salah"})
+            return False
+        return True
+
+    def add_capture(self):
+        if not self.agent():
+            return
+        cfg = cam_load()
+        if cfg["source"] != "rtsp":
+            return self.send(409, {"error": "sumber kamera bukan rtsp"})
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > MAX_BYTES:
+            return self.send(400, {"error": "ukuran frame tidak sah"})
+        jpeg = self.rfile.read(n)
+        if jpeg[:3] != b"\xff\xd8\xff":
+            return self.send(400, {"error": "frame harus JPEG"})
+        with LOCK:
+            cid = "%013d" % int(time.time() * 1000)
+            tmp = os.path.join(CAP_DIR, cid + ".tmp")
+            with open(tmp, "wb") as f:
+                f.write(jpeg)
+            os.replace(tmp, os.path.join(CAP_DIR, cid + ".jpg"))
+            cap_prune(cfg["keep"])
+            CAM_STATUS.update(state="ok", message="", at=time.time(), last_frame=time.time())
+        self.send(201, {"id": cid})
+
     # ---------- GET ----------
     def do_GET(self):
         path = self.path.split("?", 1)[0].rstrip("/")
         if path == "/api/health":
             return self.send(200, {"ok": True, "ai": bool(KEY), "used": used(), "limit": DAILY_LIMIT,
                                    "model": MODEL, "payment": PAYMENT_MODE})
+        if path == "/api/camera":
+            cfg = cam_load()
+            return self.send(200, dict(cam_status(), source=cfg["source"], interval=cfg["interval"]))
+        if path == "/api/camera/settings":
+            if not self.admin():
+                return
+            cfg = cam_load()
+            cfg["rtsp_url"] = mask_url(cfg["rtsp_url"])
+            return self.send(200, {"settings": cfg, "status": cam_status(), "agent_ready": bool(CAMERA_TOKEN)})
+        if path == "/api/admin/summary":
+            return self.send(200, admin_summary()) if self.admin() else None
+        if path == "/api/camera/agent":
+            if not self.agent():
+                return
+            CAM_STATUS["seen"] = time.time()
+            return self.send(200, cam_load())
+        if path == "/api/captures":
+            return self.send(200, {"items": [{"id": i, "t": int(i) // 1000} for i in cap_list()]})
+        m = R_CAP.match(path)
+        if m:
+            f = os.path.join(CAP_DIR, m.group(1) + ".jpg")
+            if not os.path.exists(f):
+                return self.send(404, {"error": "frame tidak ditemukan"})
+            data = open(f, "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "private, no-store")
+            self.end_headers()
+            return self.wfile.write(data)
         m = R_ORDER.match(path)
         if m:
             row = self.get_order(m.group(1))
@@ -235,10 +453,31 @@ class H(BaseHTTPRequestHandler):
     # ---------- POST ----------
     def do_POST(self):
         path = self.path.split("?", 1)[0].rstrip("/")
+        if path == "/api/captures":  # badan JPEG mentah, bukan JSON
+            return self.add_capture()
         try:
             req = self.body()
         except Exception:
             return self.send(400, {"error": "format permintaan salah"})
+        if path == "/api/camera/settings":
+            if not self.admin():
+                return
+            try:
+                cfg = cam_validate(req, cam_load())
+            except (ValueError, TypeError) as e:
+                return self.send(400, {"error": str(e)})
+            cam_save(cfg)
+            if cfg["source"] != "rtsp":
+                CAM_STATUS.update(state="idle", message="")
+            cfg["rtsp_url"] = mask_url(cfg["rtsp_url"])
+            return self.send(200, {"settings": cfg, "status": cam_status(), "agent_ready": bool(CAMERA_TOKEN)})
+        if path == "/api/camera/status":
+            if not self.agent():
+                return
+            state = str(req.get("state", ""))
+            if state in ("idle", "connecting", "ok", "error"):
+                CAM_STATUS.update(state=state, message=str(req.get("message", ""))[:300], at=time.time())
+            return self.send(200, {"ok": True})
         if path == "/api/blend":
             return self.blend(req)
         if path == "/api/orders":
@@ -330,4 +569,4 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print("wedb-api siap, ai=%s model=%s batas=%s bayar=%s" % (bool(KEY), MODEL, DAILY_LIMIT, PAYMENT_MODE), flush=True)
-    ThreadingHTTPServer(("0.0.0.0", 8000), H).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8000"))), H).serve_forever()

@@ -87,7 +87,7 @@ h2.t{font-family:var(--display);font-weight:700;font-size:32px;line-height:1.12;
 .spotnav button{flex:1;height:42px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font-weight:600;font-size:14px}
 .camrow{display:flex;align-items:center;gap:10px;margin-top:auto}
 #liveTile{width:78px;aspect-ratio:3/2;border-radius:8px;overflow:hidden;display:none;flex:none;background:#000}
-#liveTile video{width:100%;height:100%;object-fit:cover;display:block}
+#liveTile video,#liveTile img{width:100%;height:100%;object-fit:cover;display:block}
 .wall{display:flex;flex-direction:column;justify-content:center;gap:14px;overflow:hidden;background:var(--sand) url(img/brand/clouds.png) no-repeat 50% 4%/70%;min-height:0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
 .track{display:flex;width:max-content;padding:10px 0;will-change:transform}
 .wall{position:relative;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
@@ -342,6 +342,22 @@ body.portrait .cetak .l{border-bottom:0}
 .pay .addon{margin-top:14px;padding:12px 0;border-bottom:1px solid var(--line)}
 .pay .sum .tot{border-top:0;margin-top:6px}
 .pay .field{margin-top:14px}
+/* pembayaran QRIS */
+.paym{display:flex;gap:12px;align-items:center;margin:16px 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.paym small{font-size:12px;color:var(--mute);line-height:1.4;text-align:left}
+.qrislogo{flex:none;font-size:15px;font-weight:700;letter-spacing:1.5px;color:#fff;background:var(--navy);border-radius:8px;padding:6px 10px}
+.modal .m.qm{position:relative;width:400px;padding:24px 28px 22px}
+.qhead{display:flex;gap:12px;align-items:center;justify-content:center;text-align:left;font-size:13px;font-weight:600;line-height:1.35;color:var(--navy)}
+.qm .qr{width:216px;margin:16px auto 12px}
+.qamt small{display:block;font-size:12px;color:var(--mute)}
+.qamt b{font-family:var(--display);font-size:30px;letter-spacing:-.5px;color:var(--ink)}
+.modal .qwait{display:flex;gap:10px;align-items:center;justify-content:center;margin:12px 0 4px;font-size:14px;font-weight:600;color:var(--navy)}
+.qwait i{width:16px;height:16px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--moss);animation:spin .9s linear infinite}
+.qm .note{display:block;margin-bottom:14px}
+.qm .btn{height:46px;font-size:14px}
+.simtag{position:absolute;top:12px;right:14px;font-size:9px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+body.mobile .modal .m.qm{width:340px;padding:20px 20px 18px}
+body.mobile .qm .qr{width:180px}
 .qrrow{display:flex;gap:14px;align-items:center;margin:16px 0}
 .qrrow .qr{width:104px;margin:0;padding:8px;flex:none}
 .qrrow small{text-align:left;margin:0}
@@ -511,10 +527,19 @@ body.mobile .codein input{width:300px;height:48px}
       <label class="addon"><input type="checkbox" id="addFrame">Bingkai kayu 4R<span>+ Rp 25.000</span></label>
       <div class="rowl tot"><span>Total</span><b id="sumTot"></b></div>
       <div class="field"><label>WhatsApp atau email untuk softcopy</label><input id="contact" placeholder="08xx xxxx xxxx"></div>
-      <div class="qrrow"><svg class="qr" id="qrPay" viewBox="0 0 25 25"></svg><small><b>Mode uji.</b> QRIS ini contoh. Tombol di bawah menandai pesanan lunas tanpa menagih uang.</small></div>
-      <button class="btn pri wide" id="payBtn">Bayar sekarang (dummy)</button>
+      <div class="paym"><b class="qrislogo">QRIS</b><small>GoPay, OVO, DANA, ShopeePay, dan m-banking</small></div>
+      <button class="btn pri wide" id="payBtn">Bayar dengan QRIS</button>
     </div>
   </div>
+  <div class="modal" id="qris"><div class="m qm">
+    <div class="qhead"><b class="qrislogo">QRIS</b><span>WE Photo Studio<br>Dusun Bambu</span></div>
+    <svg class="qr" id="qrPay" viewBox="0 0 25 25"></svg>
+    <div class="qamt"><small>Total bayar</small><b id="qAmt"></b></div>
+    <p class="qwait"><i></i><span id="qWait">Menunggu pembayaran...</span></p>
+    <small class="note" id="qMeta"></small>
+    <button class="btn out wide" id="qCancel">Batal</button>
+    <span class="simtag">Simulasi</span>
+  </div></div>
   <div class="modal" id="paid"><div class="m"><div class="seal">✓</div><h3>Pembayaran masuk, asyik!</h3><p>Foto kalian langsung dicetak tanpa tanda Preview.<br><b id="paidCode" style="color:var(--ink)"></b></p>
     <button class="btn pri wide" data-go="cetak">Cetak sekarang</button></div></div>
 </section>
@@ -699,12 +724,17 @@ $$('.top').forEach(h=>{const n=+h.dataset.step,b=h.dataset.back;
    (n?`<div class="steps">${STEPS.map((s,i)=>`<span class="${i+1===n?'on':i+1<n?'ok':''}"><i>${i+1<n?'✓':i+1}</i>${s}</span>`).join('')}</div><span class="grow"></span><span class="timer" data-timer>08:00</span>`:'');});
 
 /* ---------- kamera antrean + pemisahan orang (MediaPipe, berkas di ./vendor/mediapipe) ---------- */
-const CAM={state:'demo',stream:null,seg:null,video:null,fc:document.createElement('canvas'),err:''};
+const CAM={state:'demo',stream:null,seg:null,video:null,fc:document.createElement('canvas'),err:'',src:'kiosk',every:4000,seen:null,busy:false};
+/* sumber kamera diatur di /pengaturan.html: "kiosk" = webcam perangkat ini, "rtsp" = kamera IP yang frame-nya diambil agen (camera/agent.py) */
+const camCfg=fetch('api/camera',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.source==='rtsp'){CAM.src='rtsp';CAM.every=Math.max(2,+j.interval||4)*1000;}}).catch(()=>{});
 async function camStart(){
   try{
-    if(!navigator.mediaDevices)throw new Error('kamera butuh HTTPS');
-    CAM.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
-    const v=CAM.video=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=CAM.stream;await v.play();
+    await camCfg;
+    if(CAM.src==='rtsp'){if(!CAM.video||CAM.video.tagName!=='IMG')CAM.video=new Image();}
+    else{
+      if(!navigator.mediaDevices)throw new Error('kamera butuh HTTPS');
+      CAM.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
+      const v=CAM.video=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=CAM.stream;await v.play();}
     if(!CAM.seg){const mp=await import('./vendor/mediapipe/vision_bundle.mjs'),fs=await mp.FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
       const mk=d=>mp.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:'./vendor/mediapipe/selfie_segmenter.tflite',delegate:d},runningMode:'VIDEO',outputCategoryMask:false,outputConfidenceMasks:true});
       try{CAM.seg=await mk('GPU');}catch(e){CAM.seg=await mk('CPU');}}
@@ -713,8 +743,8 @@ async function camStart(){
 }
 function camStop(){clearInterval(capT);if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;CAM.state='demo';}
 /* satu jepretan: simpan foto asli + potongan orang; dilewati bila tidak ada orang di bingkai */
-function camCapture(){
-  const v=CAM.video;if(CAM.state!=='on'||!v||!v.videoWidth)return null;
+function camCapture(src){
+  const v=src||CAM.video;if(CAM.state!=='on'||!v||!(v.videoWidth||v.naturalWidth))return null;
   try{
     const r=CAM.seg.segmentForVideo(v,performance.now()),ms=r.confidenceMasks,m=ms[ms.length-1]; // mask terakhir = peluang "orang"
     const mw=m.width,mh=m.height,a=m.getAsFloat32Array(),fc=CAM.fc;fc.width=mw;fc.height=mh;
@@ -728,14 +758,29 @@ function camCapture(){
     return {raw,cut:cover('image/png'),t:Date.now()};
   }catch(e){CAM.err=String(e&&e.message||e);return null;}
 }
-function autoCapture(){const c=camCapture();if(!c)return;c.id=++capId;reg(c);S.caps.unshift(c);S.caps.splice(40).forEach(x=>REG.delete(x.id));
+function addCap(c){
+  if(CAM.src==='rtsp'&&S.caps.some(x=>!x.raw)){S.caps.filter(x=>!x.raw).forEach(x=>REG.delete(x.id));S.caps=S.caps.filter(x=>x.raw);} // foto contoh diganti begitu foto kamera pertama masuk
+  c.id=++capId;reg(c);S.caps.unshift(c);S.caps.splice(40).forEach(x=>REG.delete(x.id));
   if(Date.now()>holdUntil){spotId=c.id;rSpot(true);}if(S.caps.length<=8||Date.now()-wallAt>20000)rWall();}
+function autoCapture(){const c=camCapture();if(c)addCap(c);}
+/* kamera RTSP: ambil frame baru dari server, pisahkan orangnya di sini; frame tanpa orang dilewati */
+async function rtspPoll(){
+  if(CAM.busy||CAM.state!=='on')return;CAM.busy=true;
+  try{const j=await (await fetch('api/captures',{cache:'no-store'})).json(),items=j.items||[],first=!CAM.seen,seen=CAM.seen||new Set();
+    const fresh=items.filter(x=>!seen.has(x.id)&&x.t*1000>Date.now()-20*60000).slice(0,first?12:3).reverse();
+    CAM.seen=new Set(items.map(x=>x.id));
+    for(const x of fresh){const im=new Image();im.src='api/captures/'+x.id+'.jpg';await im.decode();if(CAM.state!=='on')break;
+      const c=camCapture(im);if(c){c.t=x.t*1000;addCap(c);}CAM.video.src=im.src;rLive();}
+  }catch(e){CAM.err='rtsp: '+(e&&e.message||e);}
+  CAM.busy=false;}
+const camTick=()=>CAM.src==='rtsp'?rtspPoll():autoCapture();
+function rLive(){const lt=$('#liveTile'),live=CAM.state==='on'&&CAM.video&&(CAM.stream||CAM.video.src);lt.style.display=live?'block':'none';if(live&&CAM.video.parentNode!==lt)lt.appendChild(CAM.video);}
 
 /* ---------- render ---------- */
 function rCaps(){
   const on=CAM.state==='on',st=$('#camStat');st.classList.toggle('on',on);
-  st.lastChild.textContent=CAM.state==='loading'?'Menyiapkan kamera...':on?'Kamera antrean aktif':'Mode demo, tanpa kamera';
-  const lt=$('#liveTile');lt.style.display=on?'block':'none';if(on)lt.appendChild(CAM.video);
+  st.lastChild.textContent=CAM.state==='loading'?'Menyiapkan kamera...':on?'Kamera antrean aktif':'Menampilkan foto contoh'+(CAM.err&&!KIOSK?' ('+CAM.err.slice(0,60)+')':'');
+  rLive();
   rWall();rSpot();
 }
 const capOf=id=>S.caps.find(c=>c.id===id);
@@ -801,7 +846,7 @@ function rBayar(){const n=S.pick.length,add=$('#addFrame').checked?25000:0;
   pk.innerHTML=S.pick.map((id,i)=>{const a=areaOf(id);return `<div class="frame" style="--r:${[-2,2.5,-1.5,2][i%4]}deg">${resPh(S.cap,a,true)}${CAPTION(a)}</div>`;}).join('');
   $('#sumLines').innerHTML=S.pick.map(id=>`<div class="rowl item"><span>${areaOf(id).name}</span><span>cetak 4R</span></div>`).join('')+
     `<div class="rowl"><span>${n} foto + softcopy</span><span>${rp(PRICE[n])}</span></div>`+(add?`<div class="rowl"><span>Bingkai kayu 4R</span><span>${rp(add)}</span></div>`:'');
-  $('#sumTot').textContent=rp(PRICE[n]+add);qr($('#qrPay'),PRICE[n]+add);}
+  $('#sumTot').textContent=rp(PRICE[n]+add);S.total=PRICE[n]+add;}
 const needCap=()=>{if(!S.cap){S.cap=S.caps[0]||demoCaps()[0];S.pick=['danau'];S.view='danau';}if(!S.pick.length)S.pick=['danau'];};
 
 /* ---------- navigasi ---------- */
@@ -809,14 +854,14 @@ const needCap=()=>{if(!S.cap){S.cap=S.caps[0]||demoCaps()[0];S.pick=['danau'];S.
  .forEach(([id,l])=>{const b=document.createElement('button');b.textContent=l;b.dataset.go=id;$('#nav').appendChild(b);});
 function go(id){
   if(!$('#'+id))id='cari';
-  runId++;const run=runId;lbShow(false);clearInterval(progT);clearInterval(capT);clearInterval(spotT);$('#paid').classList.remove('on');magic(false);
+  runId++;const run=runId;lbShow(false);clearInterval(progT);clearInterval(capT);clearInterval(spotT);$('#paid').classList.remove('on');payStop();magic(false);
   if(id!=='cari')camStop();
   $$('.screen').forEach(s=>s.classList.toggle('active',s.id===id));
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
   if(id==='cari'){Object.assign(S,{cap:null,pick:['danau'],view:'danau',paid:false,order:null});left=480;holdUntil=0;spotT=setInterval(()=>{if(Date.now()>holdUntil)stepSpot(1,true);},3500);
-    if(CAM.state==='on'){rCaps();capT=setInterval(autoCapture,4000);}
+    if(CAM.state==='on'){rCaps();capT=setInterval(camTick,CAM.every);}
     else{CAM.state='loading';rCaps();camStart().then(ok=>{if(run!==runId){if(ok)camStop();return;}
-      CAM.state=ok?'on':'demo';if(ok){S.caps=S.caps.filter(c=>c.raw);capT=setInterval(autoCapture,4000);setTimeout(autoCapture,1200);}else if(!S.caps.length)S.caps=demoCaps();rCaps();});}}
+      CAM.state=ok?'on':'demo';if(ok){if(CAM.src!=='rtsp')S.caps=S.caps.filter(c=>c.raw);capT=setInterval(camTick,CAM.every);setTimeout(camTick,1200);}else if(!S.caps.length)S.caps=demoCaps();rCaps();});}}
   if(id==='area'){needCap();rArea();}
   if(id==='bayar'){needCap();rBayar(); // hasil akhir yang tiba belakangan langsung menggantikan gambar di layar ini
     S.pick.forEach(p=>aiBlend(S.cap,areaOf(p)).then(u=>{if(u)$$('#picked img[data-comp]').forEach(im=>{if(im.dataset.comp.startsWith(S.cap.id+'|'+p+'|'))im.src=u;});}));}
@@ -829,7 +874,12 @@ function go(id){
       $$('#stack img[data-comp]').forEach(im=>{const [cid,aid]=im.dataset.comp.split('|'),u=AI.done.get(cid+'|'+aid);if(u)im.src=u;});
       if(ord)for(const p of picks){try{await api(`orders/${ord.code}/photos`,{area:p,image:AI.done.get(cap.id+'|'+p)||await compose(cap,areaOf(p))});}catch(e){}}});
     qrReal($('#qrSoft'),location.origin+(ord?'/hasil.html?o='+ord.code:'/'));$('#softCode').textContent=ord?'Kode: '+ord.code:'';let p=0;$('#prog').style.width='0';$('#doneE').textContent='Sedang mencetak';$('#doneT').textContent=`Yeay! ${list.length} foto kalian lagi dicetak.`;
-    progT=setInterval(()=>{p+=4;$('#prog').style.width=p+'%';if(p>=100){clearInterval(progT);$('#doneE').textContent='Selesai';$('#doneT').textContent='Sudah jadi! Ambil cetakannya di laci bawah.';}},200);}
+    /* cetak (animasi): menyiapkan -> foto 1..N -> selesai, lalu kembali sendiri ke halaman depan */
+    const N=list.length,fin=$('#cetak [data-go="cari"]');fin.textContent='Selesai';$('#doneE').textContent='Menyiapkan cetakan';
+    progT=setInterval(()=>{p+=2;$('#prog').style.width=Math.min(p,100)+'%';
+      if(p>=14&&p<100)$('#doneE').textContent=`Mencetak foto ${Math.min(N,1+Math.floor((p-14)/86*N))} dari ${N}`;
+      if(p>=100){clearInterval(progT);$('#doneE').textContent='Selesai';$('#doneT').textContent='Sudah jadi! Ambil cetakannya di laci bawah.';
+        let s=60;fin.textContent=`Selesai (${s})`;progT=setInterval(()=>{s--;fin.textContent=`Selesai (${s})`;if(s<=0)go('cari');},1000);}},200);}
 }
 /* animasi "AI bekerja" saat foto dipilih (simulasi; lihat catatan di README) */
 async function pickCap(c){if(!c)return;S.cap=c;S.view='danau';S.pick=['danau'];picking=true;go('area');const run=runId;
@@ -866,19 +916,34 @@ async function zoom(id){lbArea=id;const a=areaOf(id),c=S.cap;$('#lbCap').textCon
   $('#lbImg').src=AI.done.get(c.id+'|'+id)||await compose(c,a);}
 $('#addFrame').onchange=rBayar;
 $('#spotYes').onclick=()=>pickCap(capOf(spotId));
-/* pembayaran DUMMY: buat pesanan di server lalu langsung tandai lunas. Tidak ada uang yang ditagih. */
-$('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;
-  try{const o=await api('orders',{areas:S.pick,contact:$('#contact').value,frame:$('#addFrame').checked});S.order=await api(`orders/${o.code}/pay`,{method:'dummy'});}
-  catch(e){S.order=null;}
-  b.disabled=false;$('#paidCode').textContent=S.order?'Kode pesanan: '+S.order.code:'Server pesanan tidak menjawab, lanjut tanpa softcopy.';$('#paid').classList.add('on');};
+/* pembayaran QRIS (SIMULASI): pesanan dibuat di server, layar QRIS tampil, lalu pesanan ditandai lunas sendiri
+   setelah beberapa detik. Tidak ada uang yang ditagih; QR-nya bukan QR pembayaran. Mengetuk QR mempercepat konfirmasi. */
+let payT=null,payTick=null;
+const payStop=()=>{clearTimeout(payT);clearInterval(payTick);$('#qris').classList.remove('on');};
+async function payDone(o){payStop();
+  try{S.order=o?await api(`orders/${o.code}/pay`,{method:'dummy'}):null;}catch(e){S.order=null;}
+  if(!$('#bayar').classList.contains('active'))return;
+  $('#paidCode').textContent=S.order?'Kode pesanan: '+S.order.code:'Server pesanan tidak menjawab, lanjut tanpa softcopy.';$('#paid').classList.add('on');
+  const run=runId;setTimeout(()=>{if(run===runId&&$('#paid').classList.contains('on'))go('cetak');},3500);}
+$('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;let o=null;
+  try{o=await api('orders',{areas:S.pick,contact:$('#contact').value,frame:$('#addFrame').checked});}catch(e){}
+  b.disabled=false;if(!$('#bayar').classList.contains('active'))return;
+  const tot=o?o.total:S.total;let sec=300;$('#qAmt').textContent=rp(tot);$('#qWait').textContent='Menunggu pembayaran...';
+  const meta=()=>{$('#qMeta').textContent=(o?'Pesanan '+o.code+' · ':'')+'berlaku '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');};meta();
+  qrReal($('#qrPay'),'WE-DUSUN-BAMBU|SIMULASI|'+(o?o.code:'-')+'|'+tot);$('#qris').classList.add('on');
+  payTick=setInterval(()=>{sec--;meta();if(sec<=0)payStop();},1000);
+  payT=setTimeout(()=>{$('#qWait').textContent='Pembayaran terdeteksi...';payT=setTimeout(()=>payDone(o),1200);},7000);
+  $('#qrPay').onclick=()=>{clearTimeout(payT);payDone(o);};};
+$('#qCancel').onclick=payStop;
 $('#codeGo').onclick=async()=>{const code=$('#codeIn').value.trim().toUpperCase(),er=$('#codeErr');er.textContent='';
   try{const r=await fetch('api/orders/'+encodeURIComponent(code));if(!r.ok)throw 0;location.href='hasil.html?o='+code;}catch(e){er.textContent='Kode tidak ditemukan. Periksa lagi 8 karakternya.';}};
 
-setInterval(()=>{if(!$('#cari').classList.contains('active')&&left>0)left--;
+setInterval(()=>{if(!$('#cari').classList.contains('active')&&left>0){left--;if(left===0&&!$('#cetak').classList.contains('active')){go('cari');return;}} // waktu habis: kembali ke halaman depan
   const t=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');$$('[data-timer]').forEach(e=>e.textContent=t);},1000);
 /* orientasi: ?mode=portrait atau ?mode=landscape memaksa; tanpa itu mengikuti bentuk layar.
    ?kiosk menyembunyikan bilah "Peta layar" supaya halaman memenuhi layar kiosk. */
-const Q=new URLSearchParams(location.search),KIOSK=Q.has('kiosk'),NAVH=KIOSK?0:40;
+/* tampilan live adalah bawaan. ?tinjau memunculkan bilah "Peta layar" untuk meninjau desain. */
+const Q=new URLSearchParams(location.search),KIOSK=!Q.has('tinjau'),NAVH=KIOSK?0:40;
 if(KIOSK)$('#nav').style.display='none';
 let MODE=Q.get('mode');
 /* tombol di bilah "Peta layar" untuk berpindah antara potret dan lanskap */

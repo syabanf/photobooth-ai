@@ -22,13 +22,31 @@
 
 ## Alur dan kamera
 - Alur: kamera antrean memotret otomatis -> pengunjung memilih fotonya -> hasil di tiap area Dusun Bambu -> bayar -> cetak.
-- Layar "Foto kalian" memakai kamera browser (wajib HTTPS) dan memotret tiap 4 detik bila ada orang di bingkai.
+- Layar "Foto kalian" memakai kamera browser (wajib HTTPS) dan memotret tiap 4 detik bila ada orang di bingkai. Sumber bisa diganti ke kamera RTSP, lihat "Kamera RTSP".
 - Pemisahan orang memakai MediaPipe Selfie Segmenter, tersimpan lokal di `design/vendor/mediapipe/` (versi di berkas `VERSION`).
 - Foto area ada di `design/img/` (1200x800). Daftar area dan penyesuaian warnanya ada di konstanta `AREAS` dalam `design/index.html`.
 - Penyatuan foto (`doCompose` di `design/index.html`) berjalan di browser tanpa layanan luar: blur latar, samakan terang dan rona orang dengan latar, bayangan lembut, cahaya latar di tepi, lalu grade + vignette + grain. Ini bukan AI generatif; pencahayaan ulang dan bayangan nyata butuh backend dan layanan AI gambar.
 - Foto orang di `design/img/demo/` hanya contoh untuk mode demo dan belum berlisensi. Ganti sebelum dipakai publik.
 - Latar thumbnail antrean (`design/img/antrean.jpg`) dibuat seragam karena sudut kamera tetap.
 - Tanpa izin kamera, halaman jatuh ke mode demo dengan ilustrasi.
+
+## Kamera RTSP
+- Browser tidak bisa membuka RTSP. Service `cam` (`camera/agent.py`, Python + ffmpeg) membuka stream, mengambil satu frame tiap beberapa detik, lalu mengirimnya ke `POST /api/captures`. Halaman kiosk mengambil frame itu dari `GET /api/captures` dan memisahkan orangnya seperti biasa. Frame tanpa orang dilewati.
+- Pengaturan: buka `/pengaturan.html`, masukkan `ADMIN_PIN` (ada di `.env`), pilih "Kamera RTSP", isi alamat kamera, Simpan. Agen memakai pengaturan baru dalam 5 detik, tanpa restart. Status dan gambar terbaru tampil di halaman itu.
+- Pengaturan tersimpan di `data/camera.json` (berisi kata sandi kamera, mode 600). Frame di `data/captures/`, hanya N terbaru yang disimpan (default 60).
+- `.env`: `ADMIN_PIN` (PIN halaman pengaturan) dan `CAMERA_TOKEN` (kunci agen). Keduanya wajib diisi.
+- Agen harus bisa menjangkau kamera. Kalau kamera ada di jaringan lokal Dusun Bambu dan server tidak, jalankan agen di komputer kiosk (butuh python3 + ffmpeg) dan matikan service `cam` di server:
+      API_BASE=https://photobooth.reddie.id CAMERA_TOKEN=<isi dari .env> python3 camera/agent.py
+  Jalankan satu agen saja.
+- Sumber "Kamera kiosk" mengembalikan cara lama: webcam perangkat lewat browser.
+- `GET /api/captures` terbuka tanpa login karena halaman kiosk membutuhkannya. Siapa pun yang tahu alamatnya bisa melihat frame antrean terbaru.
+
+## Tampilan live dan simulasi
+- Halaman kiosk (`/`) tampil dalam mode live: tanpa bilah "Peta layar". Tambahkan `?tinjau` untuk memunculkan bilah itu dan tombol potret/lanskap.
+- Pembayaran: tombol "Bayar dengan QRIS" membuat pesanan, menampilkan layar QRIS dengan hitung mundur, lalu menandai pesanan lunas sendiri setelah 7 detik (mengetuk QR mempercepat). Ini SIMULASI: tidak ada uang yang ditagih, QR-nya bukan QR pembayaran, dan ada tanda kecil "Simulasi" di sudut layar QRIS. Ganti fungsi `payBtn`/`payDone` di `design/index.html` saat gateway asli tersedia.
+- Cetak: animasi bertahap (menyiapkan, foto 1..N, selesai), lalu kembali ke halaman depan setelah 60 detik. Printer belum terhubung.
+- Waktu habis (8 menit di layar selain halaman depan) mengembalikan kiosk ke halaman depan.
+- Dasbor operator: `/operator.html` (PIN sama dengan pengaturan, `ADMIN_PIN`). Isinya pendapatan dan pesanan hari ini, grafik per jam, status kamera/AI/pembayaran/printer, dan 25 pesanan terakhir. Data dari `GET /api/admin/summary`.
 
 ## Backend AI (OpenAI)
 - Service `api` (`api/server.py`, Python pustaka standar, tanpa build) melayani `/api/health` dan `/api/blend` di belakang nginx.
