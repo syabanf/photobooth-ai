@@ -63,7 +63,7 @@ IMG_DIR = os.environ.get("IMG_DIR", "/site/img")
 LOCK = threading.Lock()
 
 # kamera: "kiosk" = webcam di perangkat kiosk (lewat browser), "rtsp" = kamera IP lewat agen
-CAM_DEFAULT = {"source": "kiosk", "rtsp_url": "", "transport": "tcp", "interval": 4, "mirror": False, "keep": 60}
+CAM_DEFAULT = {"source": "kiosk", "rtsp_url": "", "transport": "tcp", "interval": 10, "mirror": False, "keep": 60}
 CAM_STATUS = {"state": "idle", "message": "", "at": 0, "last_frame": 0, "seen": 0}  # seen = agen terakhir bertanya
 PIN_FAILS = []
 MASK = "********"
@@ -154,7 +154,7 @@ def cam_validate(req, old):
         raise ValueError("alamat RTSP belum diisi")
     cfg["rtsp_url"] = url
     cfg["transport"] = "udp" if req.get("transport") == "udp" else "tcp"
-    cfg["interval"] = max(2, min(60, int(req.get("interval") or 4)))
+    cfg["interval"] = max(2, min(60, int(req.get("interval") or 10)))
     cfg["keep"] = max(20, min(200, int(req.get("keep") or 60)))
     cfg["mirror"] = bool(req.get("mirror"))
     return cfg

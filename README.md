@@ -22,7 +22,7 @@
 
 ## Alur dan kamera
 - Alur: kamera antrean memotret otomatis -> pengunjung memilih fotonya -> hasil di tiap area Dusun Bambu -> bayar -> cetak.
-- Layar "Foto kalian" memakai kamera browser (wajib HTTPS) dan memotret tiap 4 detik bila ada orang di bingkai. Sumber bisa diganti ke kamera RTSP, lihat "Kamera RTSP".
+- Layar "Foto kalian" memakai kamera browser (wajib HTTPS) dan memotret otomatis tiap 10 detik bila ada orang di bingkai; fotonya langsung masuk ke dinding thumbnail. Sumber bisa diganti ke kamera RTSP, lihat "Kamera RTSP".
 - Pemisahan orang memakai MediaPipe Selfie Segmenter, tersimpan lokal di `design/vendor/mediapipe/` (versi di berkas `VERSION`).
 - Foto area ada di `design/img/` (1200x800). Daftar area dan penyesuaian warnanya ada di konstanta `AREAS` dalam `design/index.html`.
 - Penyatuan foto (`doCompose` di `design/index.html`) berjalan di browser tanpa layanan luar: blur latar, samakan terang dan rona orang dengan latar, bayangan lembut, cahaya latar di tepi, lalu grade + vignette + grain. Ini bukan AI generatif; pencahayaan ulang dan bayangan nyata butuh backend dan layanan AI gambar.

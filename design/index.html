@@ -724,22 +724,31 @@ $$('.top').forEach(h=>{const n=+h.dataset.step,b=h.dataset.back;
    (n?`<div class="steps">${STEPS.map((s,i)=>`<span class="${i+1===n?'on':i+1<n?'ok':''}"><i>${i+1<n?'✓':i+1}</i>${s}</span>`).join('')}</div><span class="grow"></span><span class="timer" data-timer>08:00</span>`:'');});
 
 /* ---------- kamera antrean + pemisahan orang (MediaPipe, berkas di ./vendor/mediapipe) ---------- */
-const CAM={state:'demo',stream:null,seg:null,video:null,fc:document.createElement('canvas'),err:'',src:'kiosk',every:4000,seen:null,busy:false};
+const CAM={state:'demo',stream:null,seg:null,video:null,fc:document.createElement('canvas'),err:'',src:'kiosk',every:10000,seen:null,busy:false}; // every = jeda auto capture: 10 detik untuk webcam; RTSP mengikuti "Jeda antar foto" di pengaturan (bawaan 10)
 /* sumber kamera diatur di /pengaturan.html: "kiosk" = webcam perangkat ini, "rtsp" = kamera IP yang frame-nya diambil agen (camera/agent.py) */
-const camCfg=fetch('api/camera',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.source==='rtsp'){CAM.src='rtsp';CAM.every=Math.max(2,+j.interval||4)*1000;}}).catch(()=>{});
+const camCfg=fetch('api/camera',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.source==='rtsp'){CAM.src='rtsp';CAM.every=Math.max(2,+j.interval||10)*1000;}}).catch(()=>{});
 async function camStart(){
   try{
     await camCfg;
     if(CAM.src==='rtsp'){if(!CAM.video||CAM.video.tagName!=='IMG')CAM.video=new Image();}
     else{
       if(!navigator.mediaDevices)throw new Error('kamera butuh HTTPS');
+      CAM.step='izin';camBeat();
       CAM.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
-      const v=CAM.video=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=CAM.stream;await v.play();}
-    if(!CAM.seg){const mp=await import('./vendor/mediapipe/vision_bundle.mjs'),fs=await mp.FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
+      /* Safari hanya memutar video kamera yang sudah menempel di halaman, dan play() bisa tidak pernah selesai:
+         tempelkan dulu ke kotak kecil, jangan menunggu play(), tunggu sampai ukuran video diketahui (maks 8 detik) */
+      CAM.step='putar';const v=CAM.video=document.createElement('video');v.muted=true;v.autoplay=true;v.playsInline=true;v.setAttribute('playsinline','');v.srcObject=CAM.stream;
+      const lt=$('#liveTile');lt.style.display='block';lt.replaceChildren(v);const pl=v.play();if(pl&&pl.catch)pl.catch(()=>{});
+      for(let i=0;i<80&&!v.videoWidth;i++)await new Promise(r=>setTimeout(r,100));
+      if(!v.videoWidth)throw new Error('video kamera tidak berjalan');}
+    CAM.step='model';
+    if(!CAM.seg){const mp=await import('./vendor/mediapipe/vision_bundle.js'),fs=await mp.FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
       const mk=d=>mp.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:'./vendor/mediapipe/selfie_segmenter.tflite',delegate:d},runningMode:'VIDEO',outputCategoryMask:false,outputConfidenceMasks:true});
-      try{CAM.seg=await mk('GPU');}catch(e){CAM.seg=await mk('CPU');}}
+      /* CPU dulu: satu foto tiap 10 detik ringan untuk CPU, dan jalur GPU di Safari sering menghasilkan mask kosong */
+      try{CAM.seg=await mk('CPU');CAM.dg='CPU';}catch(e){CAM.seg=await mk('GPU');CAM.dg='GPU';}}
+    CAM.step='siap';camBeat();
     return true;
-  }catch(e){CAM.err=String(e&&e.message||e);camStop();return false;}
+  }catch(e){CAM.err=String(e&&e.message||e);camStop();camBeat();return false;}
 }
 function camStop(){clearInterval(capT);if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;CAM.state='demo';}
 /* satu jepretan: simpan foto asli + potongan orang; dilewati bila tidak ada orang di bingkai */
@@ -753,15 +762,15 @@ function camCapture(src){
       c.getContext('2d').drawImage(fc,(1200-w)/2,(800-h)/2,w,h);return c.toDataURL(type,q);};
     const raw=cover('image/jpeg',.82),im=fx.getImageData(0,0,mw,mh),d=im.data;let ppl=0;
     for(let i=0,n=a.length;i<n;i++){const t=(a[i]-.3)/.4;d[i*4+3]=t<=0?0:t>=1?255:t*t*(3-2*t)*255;if(a[i]>.5)ppl++;}
-    fx.putImageData(im,0,0);r.close();
+    fx.putImageData(im,0,0);r.close();CAM.ppl=ppl/a.length;CAM.shots=(CAM.shots||0)+1;
     if(ppl/a.length<.04)return null;
     return {raw,cut:cover('image/png'),t:Date.now()};
   }catch(e){CAM.err=String(e&&e.message||e);return null;}
 }
 function addCap(c){
-  if(CAM.src==='rtsp'&&S.caps.some(x=>!x.raw)){S.caps.filter(x=>!x.raw).forEach(x=>REG.delete(x.id));S.caps=S.caps.filter(x=>x.raw);} // foto contoh diganti begitu foto kamera pertama masuk
-  c.id=++capId;reg(c);S.caps.unshift(c);S.caps.splice(40).forEach(x=>REG.delete(x.id));
-  if(Date.now()>holdUntil){spotId=c.id;rSpot(true);}if(S.caps.length<=8||Date.now()-wallAt>20000)rWall();}
+  /* foto kamera hanya menambah: foto lain di dinding tetap ada. Dinding memuat 60 foto; yang terlama keluar bila penuh */
+  c.id=++capId;reg(c);S.caps.unshift(c);S.caps.splice(60).forEach(x=>REG.delete(x.id));
+  if(Date.now()>holdUntil){spotId=c.id;rSpot(true);}if(!WS.drag)rWall();}
 function autoCapture(){const c=camCapture();if(c)addCap(c);}
 /* kamera RTSP: ambil frame baru dari server, pisahkan orangnya di sini; frame tanpa orang dilewati */
 async function rtspPoll(){
@@ -773,7 +782,10 @@ async function rtspPoll(){
       const c=camCapture(im);if(c){c.t=x.t*1000;addCap(c);}CAM.video.src=im.src;rLive();}
   }catch(e){CAM.err='rtsp: '+(e&&e.message||e);}
   CAM.busy=false;}
-const camTick=()=>CAM.src==='rtsp'?rtspPoll():autoCapture();
+/* denyut kiosk: keadaan kamera ikut tercatat di log akses server (tanpa gambar), untuk memeriksa kiosk dari jauh */
+function camBeat(){try{fetch('api/camera?kiosk='+encodeURIComponent([CAM.src,CAM.state,'langkah-'+(CAM.step||'-'),CAM.dg||'-','jepret'+(CAM.shots||0),'foto'+S.caps.filter(c=>c.raw).length,'orang'+(CAM.ppl==null?'-':CAM.ppl.toFixed(3)),CAM.err.slice(0,90)].join('|')),{cache:'no-store'}).catch(()=>{});}catch(e){}}
+const camTick=()=>{const r=CAM.src==='rtsp'?rtspPoll():autoCapture();camBeat();return r;};
+setInterval(()=>{if(CAM.state==='loading')camBeat();},10000); // kamera yang tersangkut saat menyiapkan juga terlihat di log
 function rLive(){const lt=$('#liveTile'),live=CAM.state==='on'&&CAM.video&&(CAM.stream||CAM.video.src);lt.style.display=live?'block':'none';if(live&&CAM.video.parentNode!==lt)lt.appendChild(CAM.video);}
 
 /* ---------- render ---------- */
@@ -861,7 +873,7 @@ function go(id){
   if(id==='cari'){Object.assign(S,{cap:null,pick:['danau'],view:'danau',paid:false,order:null});left=480;holdUntil=0;spotT=setInterval(()=>{if(Date.now()>holdUntil)stepSpot(1,true);},3500);
     if(CAM.state==='on'){rCaps();capT=setInterval(camTick,CAM.every);}
     else{CAM.state='loading';rCaps();camStart().then(ok=>{if(run!==runId){if(ok)camStop();return;}
-      CAM.state=ok?'on':'demo';if(ok){if(CAM.src!=='rtsp')S.caps=S.caps.filter(c=>c.raw);capT=setInterval(camTick,CAM.every);setTimeout(camTick,1200);}else if(!S.caps.length)S.caps=demoCaps();rCaps();});}}
+      CAM.state=ok?'on':'demo';if(ok){capT=setInterval(camTick,CAM.every);setTimeout(camTick,1200);}else if(!S.caps.length)S.caps=demoCaps();rCaps();});}}
   if(id==='area'){needCap();rArea();}
   if(id==='bayar'){needCap();rBayar(); // hasil akhir yang tiba belakangan langsung menggantikan gambar di layar ini
     S.pick.forEach(p=>aiBlend(S.cap,areaOf(p)).then(u=>{if(u)$$('#picked img[data-comp]').forEach(im=>{if(im.dataset.comp.startsWith(S.cap.id+'|'+p+'|'))im.src=u;});}));}
