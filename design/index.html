@@ -188,7 +188,7 @@ body.portrait .lightbox .lbp,body.portrait .lightbox .lbn{top:auto;bottom:22px}
 .ar{border-radius:14px;overflow:hidden;background:var(--paper);border:1px solid var(--line);outline:3px solid transparent;position:relative;text-align:left}
 .ar.view{outline-color:var(--forest)}
 .ar .nm{padding:8px 10px;gap:6px;white-space:nowrap;font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
-.ar .pk{height:24px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--line);color:var(--mute);display:inline-flex;align-items:center}
+.ar .pk{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);color:var(--mute);display:inline-flex;align-items:center;justify-content:center}
 .ar .pk.on{background:var(--copper);border-color:var(--copper);color:#fff}
 .price{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--mute)}
 .price b{white-space:nowrap;font-family:var(--display);font-size:28px;font-weight:700;color:var(--ink)}
@@ -269,8 +269,7 @@ body.portrait .lightbox .lbp,body.portrait .lightbox .lbn{top:auto;bottom:22px}
 .steps .ok i{background:var(--moss);color:#fff}
 .steps span.on{font-size:15px;font-weight:700;color:#fff;background:var(--navy);padding:0 20px 0 0;gap:10px}
 .steps .on i{background:var(--sun);border:0;color:var(--ink)}
-.timer{display:flex;flex-direction:column;align-items:center;justify-content:center;height:54px;min-width:92px;padding:0 18px;border:0;border-radius:999px;background:var(--navy);color:#fff;font-size:18px;font-weight:700;line-height:1.05;box-shadow:0 6px 18px rgba(30,60,80,.18)}
-.timer::before{content:"sisa waktu";font-size:9px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--sky)}
+.timer{display:flex;gap:8px;align-items:center;justify-content:center;height:54px;min-width:92px;padding:0 18px;border:0;border-radius:999px;background:var(--navy);color:#fff;font-size:18px;font-weight:700;line-height:1.05;box-shadow:0 6px 18px rgba(30,60,80,.18)}
 #stage::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;z-index:8;pointer-events:none;background:linear-gradient(90deg,var(--rainbow))}
 /* layar depan: logo melayang di atas isi, dinding foto setinggi layar */
 #cari{grid-template-rows:minmax(0,1fr)}
@@ -386,7 +385,6 @@ body.mobile .steps span{height:32px}
 body.mobile .steps i{width:32px;height:32px;font-size:13px}
 body.mobile .steps span.on{font-size:12.5px;padding:0 14px 0 0;gap:7px}
 body.mobile .timer{height:42px;min-width:72px;padding:0 12px;font-size:15px}
-body.mobile .timer::before{font-size:7px}
 body.mobile h2.t{font-size:21px}
 /* layar depan */
 body.mobile #cari{grid-template-rows:minmax(0,1fr)}
@@ -427,7 +425,7 @@ body.mobile .panel h3{font-size:18px}
 body.mobile .panel .sub{display:none}
 body.mobile .areas{grid-template-columns:repeat(2,1fr);gap:8px}
 body.mobile .ar .nm{font-size:11px;padding:6px 7px}
-body.mobile .ar .pk{height:20px;font-size:9.5px;padding:0 7px}
+body.mobile .ar .pk{width:22px;height:22px}
 body.mobile .price{padding-top:8px;font-size:11.5px}
 body.mobile .price b{font-size:20px}
 body.mobile .ai b{font-size:17px}
@@ -473,9 +471,64 @@ body.mobile .scanwrap{padding:0 14px}
 body.mobile .scanbox{width:180px;height:180px}
 body.mobile .codein{flex-direction:column;align-items:center}
 body.mobile .codein input{width:300px;height:48px}
+/* ---------- ikon: sprite garis di awal <body>, dipasang lewat <i data-ic="nama"> atau ic('nama') ---------- */
+.ic{width:1.2em;height:1.2em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.22em}
+.btn .ic{width:22px;height:22px}
+.back .ic{width:24px;height:24px}
+.steps i .ic{width:20px;height:20px}
+.timer .ic{width:20px;height:20px;color:var(--sky)}
+.spotact .arr{display:grid;place-items:center}
+.spotact .arr .ic{width:26px;height:26px}
+.spotmeta span{display:inline-flex;align-items:center;gap:6px}
+#spotNew .ic{width:16px;height:16px;margin-right:4px}
+.spotcard .wait{display:flex;gap:8px}
+.hint{display:flex;gap:18px}
+.hint span{display:inline-flex;align-items:center;gap:7px;font-weight:600;color:var(--navy)}
+.hint .ic{width:24px;height:24px}
+.camstat .ic{width:16px;height:16px}
+.wallmode button{display:grid;place-items:center;padding:0 14px}
+.wallmode .ic{width:18px;height:18px}
+.pol span{display:flex;align-items:center;gap:5px}
+.pol span .ic{width:13px;height:13px}
+.panel h3{display:flex;align-items:center;gap:10px}
+.panel h3 .ic{width:26px;height:26px;color:var(--moss)}
+.ar .pk .ic{width:16px;height:16px;stroke-width:2.6}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--navy)}
+.chip .ic{width:16px;height:16px}
+.price span{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
+.price .chip{height:24px;font-size:11px;padding:0 9px;color:var(--moss)}
+.showhead .t{display:inline-flex;align-items:center;gap:12px}
+.showhead .t .ic{width:30px;height:30px;color:var(--moss)}
+.eyebrow{display:inline-flex;align-items:center;gap:6px}
+.eyebrow .ic{width:15px;height:15px}
+.sum .rowl span{display:inline-flex;align-items:center;gap:6px}
+.sum .rowl .ic{width:16px;height:16px;color:var(--mute)}
+.addon .ic,.field label .ic,.paym .ic{width:18px;height:18px;color:var(--navy)}
+.field label,.paym small{display:flex;align-items:center;gap:8px}
+.modal .seal .ic{width:36px;height:36px;stroke-width:3}
+.modal .m>p .ic{width:16px;height:16px}
+.cetak .l .tip{display:flex;align-items:center;gap:7px}
+.cetak .l .tip .ic{width:16px;height:16px}
+#doneT{display:flex;align-items:center;gap:10px}
+#doneT .ic{width:28px;height:28px;color:var(--moss);flex:none}
+.soft p{display:flex;flex-direction:column;gap:6px}
+.soft p span{display:flex;align-items:center;gap:7px}
+.soft p b{display:flex;align-items:center;gap:8px}
+.soft p .ic{width:18px;height:18px}
+.scanwrap h2.t{display:inline-flex;align-items:center;gap:12px}
+.scanwrap h2.t .ic{width:34px;height:34px;color:var(--navy)}
+.flow{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:12px;color:var(--mute)}
+.flow span{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--navy)}
+.flow .ic{width:22px;height:22px}
+.scanwrap .note{display:inline-flex;align-items:center;gap:6px}
+.lightbox button .ic{width:24px;height:24px}
+.lightbox .lbs{display:inline-flex;align-items:center;gap:8px}
+.lightbox .lbs .ic{width:20px;height:20px}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3"/><path d="M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/></symbol><symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></symbol><symbol id="i-tap" viewBox="0 0 24 24"><path d="M9 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M12 11.5v-2a1.5 1.5 0 0 1 3 0V12"/><path d="M15 11a1.5 1.5 0 0 1 3 0v1.5"/><path d="M18 12a1.5 1.5 0 0 1 3 0v3a7 7 0 0 1-7 7h-1.5a6 6 0 0 1-4.6-2.2L4.3 16.5a1.6 1.6 0 0 1 2.4-2.1L9 16.5"/></symbol><symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/></symbol><symbol id="i-rows" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol><symbol id="i-scatter" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1" transform="rotate(-8 6.5 7.5)"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="4" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1" transform="rotate(8 17.5 17.5)"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol><symbol id="i-frame" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="2"/><rect x="7" y="7" width="10" height="10"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></symbol><symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol><symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 2.5M12 17h.01"/></symbol><symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol></svg>
 <div id="fitbox">
 <div id="stage">
 
@@ -483,16 +536,16 @@ body.mobile .codein input{width:300px;height:48px}
   <header class="top" data-step="0"></header>
   <div class="cari">
     <div class="spot">
-      <div class="spothead"><h2 class="t">Yang mana <em>foto kalian?</em></h2></div>
-      <div class="spotcard" id="spotCard"><span id="spotNew">Baru masuk!</span><div id="spotPh"></div><div class="spotbar"><i id="spotBar"></i></div>
+      <div class="spothead"><h2 class="t">Cari <em>foto kalian</em></h2></div>
+      <div class="spotcard" id="spotCard"><span id="spotNew"><i data-ic="sparkle"></i>Baru!</span><div id="spotPh"></div><div class="spotbar"><i id="spotBar"></i></div>
         <div class="spotmeta"><span id="spotAgo"></span><small id="spotClock"></small></div></div>
-      <div class="spotact"><button class="arr" data-spot="-1" aria-label="Foto sebelumnya">←</button><button class="btn pri" id="spotYes">Ini kami!</button><button class="arr" data-spot="1" aria-label="Foto berikutnya">→</button></div>
-      <div class="spottip"><img src="img/brand/mounty.png" alt=""><p>Geser dinding foto untuk mencari, lalu ketuk foto kalian.</p></div>
-      <div class="spotfoot"><button class="btn out wide" data-go="scan">Sudah bayar? Ambil hasil foto</button>
-        <div class="camrow"><div id="liveTile"></div><span class="camstat" id="camStat"><i></i><span>Kamera antrean</span></span></div></div>
+      <div class="spotact"><button class="arr" data-spot="-1" aria-label="Foto sebelumnya"><i data-ic="left"></i></button><button class="btn pri" id="spotYes"><i data-ic="check"></i>Ini kami!</button><button class="arr" data-spot="1" aria-label="Foto berikutnya"><i data-ic="right"></i></button></div>
+      <div class="spottip"><img src="img/brand/mounty.png" alt=""><p class="hint"><span><i data-ic="move"></i>Geser</span><span><i data-ic="tap"></i>Ketuk</span></p></div>
+      <div class="spotfoot"><button class="btn out wide" data-go="scan"><i data-ic="qr"></i>Ambil hasil foto</button>
+        <div class="camrow"><div id="liveTile"></div><span class="camstat" id="camStat"><i></i><i data-ic="camera"></i><span>Kamera</span></span></div></div>
     </div>
     <div class="wall" id="wall"></div>
-    <div class="wallmode" id="wallMode"><button data-wall="baris">Baris</button><button data-wall="bebas">Bebas</button></div>
+    <div class="wallmode" id="wallMode"><button data-wall="baris" aria-label="Baris"><i data-ic="rows"></i></button><button data-wall="bebas" aria-label="Bebas"><i data-ic="scatter"></i></button></div>
   </div>
 </section>
 
@@ -501,14 +554,14 @@ body.mobile .codein input{width:300px;height:48px}
   <div class="area">
     <div class="l">
       <div class="big"><div class="frame" id="bigPrev"></div><div class="ai" id="ai"><div class="sweep"></div><span class="st s1">✦</span><span class="st s2">✦</span><span class="st s3">✦</span><span class="st s4">✦</span><span class="st s5">✦</span><span class="st s6">✦</span><span class="st s7">✦</span><span class="st s8">✦</span>
-        <div class="orb"><i class="ring"></i><img src="img/brand/mounty.png" alt=""></div><b>Tunggu keajaiban hasil fotonya ya</b><span id="aiTxt">Memisahkan kalian dari latar antrean...</span><div class="bar"><i></i></div></div><span class="aitag" id="aiTag"></span></div>
-      <div class="orig"><span id="origPh"></span><span>Foto asli dari kamera antrean. Tanda "Preview" hilang setelah pembayaran.</span></div>
+        <div class="orb"><i class="ring"></i><img src="img/brand/mounty.png" alt=""></div><b>Sebentar ya</b><span id="aiTxt">Menata latar...</span><div class="bar"><i></i></div></div><span class="aitag" id="aiTag"></span></div>
+      <div class="orig"><span id="origPh"></span><div class="chips"><span class="chip"><i data-ic="camera"></i>Asli</span><span class="chip"><i data-ic="sparkle"></i>Tanpa "Preview" setelah bayar</span></div></div>
     </div>
     <div class="panel scroll">
-      <h3>Mau "main" ke mana?</h3><p class="sub">Ketuk area untuk memilihnya. Mau lebih dari satu? Tekan "+ Tambah".</p>
+      <h3><i data-ic="pin"></i>Pilih latar</h3>
       <div class="areas scroll" id="areas"></div>
       <div class="price"><span id="priceInfo"></span><b id="priceTot"></b></div>
-      <button class="btn pri wide" id="toBayar" data-go="bayar">Lanjut bayar</button>
+      <button class="btn pri wide" id="toBayar" data-go="bayar">Bayar<i data-ic="right"></i></button>
     </div>
   </div>
 </section>
@@ -517,31 +570,31 @@ body.mobile .codein input{width:300px;height:48px}
   <header class="top" data-step="3" data-back="area"></header>
   <div class="pay">
     <div class="show">
-      <div class="showhead"><span class="eyebrow">Pesanan kalian</span><h2 class="t" id="orderName"></h2></div>
+      <div class="showhead"><h2 class="t" id="orderName"></h2></div>
       <div class="picked" id="picked"></div>
       <img class="showmas" src="img/brand/mounty.png" alt="">
     </div>
     <div class="box sum">
-      <span class="eyebrow">Ringkasan</span>
+      <span class="eyebrow"><i data-ic="receipt"></i>Ringkasan</span>
       <div id="sumLines"></div>
-      <label class="addon"><input type="checkbox" id="addFrame">Bingkai kayu 4R<span>+ Rp 25.000</span></label>
+      <label class="addon"><input type="checkbox" id="addFrame"><i data-ic="frame"></i>Bingkai kayu<span>+ Rp 25.000</span></label>
       <div class="rowl tot"><span>Total</span><b id="sumTot"></b></div>
-      <div class="field"><label>WhatsApp atau email untuk softcopy</label><input id="contact" placeholder="08xx xxxx xxxx"></div>
-      <div class="paym"><b class="qrislogo">QRIS</b><small>GoPay, OVO, DANA, ShopeePay, dan m-banking</small></div>
-      <button class="btn pri wide" id="payBtn">Bayar dengan QRIS</button>
+      <div class="field"><label><i data-ic="chat"></i>Softcopy ke</label><input id="contact" placeholder="WhatsApp / email"></div>
+      <div class="paym"><b class="qrislogo">QRIS</b><small><i data-ic="phone"></i>E-wallet & m-banking</small></div>
+      <button class="btn pri wide" id="payBtn"><i data-ic="qr"></i>Bayar</button>
     </div>
   </div>
   <div class="modal" id="qris"><div class="m qm">
     <div class="qhead"><b class="qrislogo">QRIS</b><span>WE Photo Studio<br>Dusun Bambu</span></div>
     <svg class="qr" id="qrPay" viewBox="0 0 25 25"></svg>
-    <div class="qamt"><small>Total bayar</small><b id="qAmt"></b></div>
-    <p class="qwait"><i></i><span id="qWait">Menunggu pembayaran...</span></p>
+    <div class="qamt"><small>Total</small><b id="qAmt"></b></div>
+    <p class="qwait"><i></i><span id="qWait">Menunggu...</span></p>
     <small class="note" id="qMeta"></small>
-    <button class="btn out wide" id="qCancel">Batal</button>
+    <button class="btn out wide" id="qCancel"><i data-ic="x"></i>Batal</button>
     <span class="simtag">Simulasi</span>
   </div></div>
-  <div class="modal" id="paid"><div class="m"><div class="seal">✓</div><h3>Pembayaran masuk, asyik!</h3><p>Foto kalian langsung dicetak tanpa tanda Preview.<br><b id="paidCode" style="color:var(--ink)"></b></p>
-    <button class="btn pri wide" data-go="cetak">Cetak sekarang</button></div></div>
+  <div class="modal" id="paid"><div class="m"><div class="seal"><i data-ic="check"></i></div><h3>Lunas!</h3><p><b id="paidCode" style="color:var(--ink)"></b></p>
+    <button class="btn pri wide" data-go="cetak"><i data-ic="printer"></i>Cetak</button></div></div>
 </section>
 
 <section class="screen" id="cetak">
@@ -552,9 +605,9 @@ body.mobile .codein input{width:300px;height:48px}
       <span class="eyebrow" id="doneE">Sedang mencetak</span>
       <h2 class="t" id="doneT"></h2>
       <div class="prog"><i id="prog"></i></div>
-      <div class="soft"><svg class="qr" id="qrSoft" viewBox="0 0 25 25"></svg><p><b>Softcopy foto kalian</b><br>Pindai QR ini untuk mengunduh, atau masukkan kode di menu "Ambil hasil foto".<br><span id="softCode" style="font-weight:700;color:var(--ink);letter-spacing:1px"></span></p></div>
-      <button class="btn pri" id="shareBtn">Bagikan foto</button><small id="shareMsg" class="note" style="min-height:18px;margin-top:-8px;text-align:center"></small>
-      <div style="display:flex;gap:12px"><button class="btn dark" data-go="cari">Selesai</button><button class="btn out" data-go="cari">Cari foto lain</button></div>
+      <div class="soft"><svg class="qr" id="qrSoft" viewBox="0 0 25 25"></svg><p><b><i data-ic="download"></i>Softcopy</b><span><i data-ic="qr"></i>Pindai QR</span><span id="softCode" style="font-weight:700;color:var(--ink);letter-spacing:1px"></span></p></div>
+      <button class="btn pri" id="shareBtn"><i data-ic="share"></i>Bagikan</button><small id="shareMsg" class="note" style="min-height:18px;margin-top:-8px;text-align:center"></small>
+      <div style="display:flex;gap:12px"><button class="btn dark" data-go="cari"><i data-ic="home"></i><span>Selesai</span></button><button class="btn out" data-go="cari"><i data-ic="search"></i>Cari lagi</button></div>
     </div>
   </div>
 </section>
@@ -562,15 +615,15 @@ body.mobile .codein input{width:300px;height:48px}
 <section class="screen" id="scan">
   <header class="top" data-step="0" data-back="cari"></header>
   <div class="scanwrap"><div>
-    <h2 class="t">Pindai kode QR kamu</h2><p class="sub" style="margin-top:8px">Arahkan QR pada struk atau ponsel ke kamera.</p>
+    <h2 class="t"><i data-ic="qr"></i>Pindai QR</h2><p class="flow"><span><i data-ic="receipt"></i>Struk</span><span><i data-ic="phone"></i>Ponsel</span><i data-ic="right"></i><span><i data-ic="camera"></i>Kamera</span></p>
     <div class="scanbox"><i></i></div>
-    <div class="codein"><input id="codeIn" maxlength="8" placeholder="Atau ketik kode pesanan"><button class="btn dark" id="codeGo">Lihat foto</button></div>
+    <div class="codein"><input id="codeIn" maxlength="8" placeholder="Kode pesanan"><button class="btn dark" id="codeGo">Lihat<i data-ic="right"></i></button></div>
     <p class="note" id="codeErr" style="color:var(--copper);min-height:20px"></p>
-    <p class="note">Struk hilang? Kru WE di samping studio siap membantu.</p>
+    <p class="note"><i data-ic="help"></i>Butuh bantuan? Tanya kru WE</p>
   </div></div>
 </section>
 
-<div class="lightbox" id="lb"><img id="lbImg" alt=""><div class="lbcap" id="lbCap"></div><button class="lbs" id="lbShare">Bagikan foto ini</button><button class="lbx" data-lb="x">✕</button><button class="lbp" data-lb="-1">←</button><button class="lbn" data-lb="1">→</button></div>
+<div class="lightbox" id="lb"><img id="lbImg" alt=""><div class="lbcap" id="lbCap"></div><button class="lbs" id="lbShare"><i data-ic="share"></i><span>Bagikan</span></button><button class="lbx" data-lb="x" aria-label="Tutup"><i data-ic="x"></i></button><button class="lbp" data-lb="-1" aria-label="Sebelumnya"><i data-ic="left"></i></button><button class="lbn" data-lb="1" aria-label="Berikutnya"><i data-ic="right"></i></button></div>
 </div>
 </div>
 
@@ -580,6 +633,8 @@ body.mobile .codein input{width:300px;height:48px}
 <script>
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const rp=n=>'Rp '+n.toLocaleString('id-ID');
+const ic=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+$$('i[data-ic]').forEach(e=>{e.outerHTML=ic(e.dataset.ic);});
 const TODAY=new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
 
 /* ---------- data ---------- */
@@ -718,10 +773,10 @@ const S={caps:demoCaps(),cap:null,view:'danau',pick:['danau'],paid:false};
 let left=480,runId=0,progT=null,heroI=0,capT=null,spotT=null,spotId=0,holdUntil=0,wallAt=0;
 
 /* ---------- header ---------- */
-const STEPS=['Foto kalian','Pilih area','Bayar','Cetak'];
+const STEPS=[['Foto','camera'],['Area','pin'],['Bayar','wallet'],['Cetak','printer']];
 $$('.top').forEach(h=>{const n=+h.dataset.step,b=h.dataset.back;
-  h.innerHTML=(b?`<button class="back" data-go="${b}">←</button>`:'')+`<div class="brand"><img src="img/brand/logo.png" alt="WE"><i>Photo Studio · Dusun Bambu</i></div><span class="grow"></span>`+
-   (n?`<div class="steps">${STEPS.map((s,i)=>`<span class="${i+1===n?'on':i+1<n?'ok':''}"><i>${i+1<n?'✓':i+1}</i>${s}</span>`).join('')}</div><span class="grow"></span><span class="timer" data-timer>08:00</span>`:'');});
+  h.innerHTML=(b?`<button class="back" data-go="${b}" aria-label="Kembali">${ic('back')}</button>`:'')+`<div class="brand"><img src="img/brand/logo.png" alt="WE"><i>Photo Studio · Dusun Bambu</i></div><span class="grow"></span>`+
+   (n?`<div class="steps">${STEPS.map(([s,k],i)=>`<span class="${i+1===n?'on':i+1<n?'ok':''}"><i>${ic(i+1<n?'check':k)}</i>${s}</span>`).join('')}</div><span class="grow"></span><span class="timer">${ic('clock')}<b data-timer>08:00</b></span>`:'');});
 
 /* ---------- kamera antrean + pemisahan orang (MediaPipe, berkas di ./vendor/mediapipe) ---------- */
 const CAM={state:'demo',stream:null,seg:null,video:null,fc:document.createElement('canvas'),err:'',src:'kiosk',every:10000,seen:null,busy:false}; // every = jeda auto capture: 10 detik untuk webcam; RTSP mengikuti "Jeda antar foto" di pengaturan (bawaan 10)
@@ -791,7 +846,7 @@ function rLive(){const lt=$('#liveTile'),live=CAM.state==='on'&&CAM.video&&(CAM.
 /* ---------- render ---------- */
 function rCaps(){
   const on=CAM.state==='on',st=$('#camStat');st.classList.toggle('on',on);
-  st.lastChild.textContent=CAM.state==='loading'?'Menyiapkan kamera...':on?'Kamera antrean aktif':'Menampilkan foto contoh'+(CAM.err&&!KIOSK?' ('+CAM.err.slice(0,60)+')':'');
+  st.lastChild.textContent=CAM.state==='loading'?'Menyiapkan...':on?'Kamera aktif':'Foto contoh'+(CAM.err&&!KIOSK?' ('+CAM.err.slice(0,60)+')':'');
   rLive();
   rWall();rSpot();
 }
@@ -806,7 +861,7 @@ let WALL=Q0.get('wall')||(()=>{try{return localStorage.getItem('wall2');}catch(e
 /* kecepatan jalan sendiri, piksel per frame (sekitar 60 frame per detik). Sebelumnya 0.3 */
 const WALL_SPEED=1;
 const WS={rows:[],ox:0,oy:0,vx:0,vy:0,bw:1,bh:1,drag:null,idleAt:0,moved:false};
-const polHTML=(c,seed)=>`<button class="pol ${c.id===spotId?'sel':''}" data-cap="${c.id}" style="--r:${(seed%9)-4}deg">${rawPh(c)}<span>${ago(c.t)} · ${clock(c.t)}</span></button>`;
+const polHTML=(c,seed)=>`<button class="pol ${c.id===spotId?'sel':''}" data-cap="${c.id}" style="--r:${(seed%9)-4}deg">${rawPh(c)}<span>${ic('clock')}${ago(c.t)}</span></button>`;
 function rWall(){wallAt=Date.now();const w=$('#wall'),ids=shuffle(S.caps.map(c=>c.id)),n=ids.length;w.classList.toggle('bebas',WALL==='bebas');
   $$('#wallMode button').forEach(b=>b.classList.toggle('on',b.dataset.wall===WALL));
   if(!n){w.innerHTML='';WS.rows=[];return;}
@@ -833,8 +888,8 @@ function wallInit(){const w=$('#wall');
 /* sorotan: satu foto besar yang berganti sendiri tiap 3,5 detik */
 function rSpot(fresh){let c=capOf(spotId);if(!c){c=S.caps[0];spotId=c?c.id:0;}
   $('#spotCard').classList.toggle('hold',Date.now()<holdUntil);
-  $('#spotPh').innerHTML=c?rawPh(c):'<div class="ph wait">Menunggu orang di antrean...</div>';
-  $('#spotAgo').textContent=c?ago(c.t):'';$('#spotClock').textContent=c?'pukul '+clock(c.t):'';
+  $('#spotPh').innerHTML=c?rawPh(c):`<div class="ph wait">${ic('camera')}Menunggu antrean</div>`;
+  $('#spotAgo').innerHTML=c?ic('clock')+ago(c.t):'';$('#spotClock').textContent=c?clock(c.t):'';
   $('#spotNew').style.display=fresh?'block':'none';$('#spotYes').disabled=!c;
   $$('#wall .pol').forEach(e=>e.classList.toggle('sel',+e.dataset.cap===spotId));
   const b=$('#spotBar');b.classList.remove('run');void b.offsetWidth;b.classList.add('run');}
@@ -842,22 +897,22 @@ function stepSpot(d,random){const n=S.caps.length;if(n<2)return;const i=S.caps.f
   let j=(i+d+n)%n;if(random)do{j=Math.floor(Math.random()*n);}while(j===i);spotId=S.caps[j].id;rSpot();}
 function rArea(){const c=S.cap,a=areaOf(S.view);
   $('#bigPrev').innerHTML=resPh(c,a,!S.paid)+CAPTION(a);$('#origPh').innerHTML=rawPh(c);
-  $('#areas').innerHTML=AREAS.map(x=>`<div class="ar ${x.id===S.view?'view':''}" data-view="${x.id}">${resPh(c,x,false)}<span class="nm">${x.name}<button class="pk ${S.pick.includes(x.id)?'on':''}" data-pick="${x.id}">${S.pick.includes(x.id)?'✓ Dipilih':'+ Tambah'}</button></span></div>`).join('');
-  const n=S.pick.length;$('#priceInfo').textContent=n?`${n} foto dipilih${n<4?', tambah lagi lebih hemat':''}`:'Belum ada foto dipilih';
+  $('#areas').innerHTML=AREAS.map(x=>`<div class="ar ${x.id===S.view?'view':''}" data-view="${x.id}">${resPh(c,x,false)}<span class="nm">${x.name}<button class="pk ${S.pick.includes(x.id)?'on':''}" data-pick="${x.id}" aria-label="${S.pick.includes(x.id)?'Hapus':'Tambah'}">${ic(S.pick.includes(x.id)?'check':'plus')}</button></span></div>`).join('');
+  const n=S.pick.length;$('#priceInfo').innerHTML=n?`${ic('image')}${n} foto${n<4?`<span class="chip">${ic('plus')}hemat</span>`:''}`:'';
   $('#priceTot').textContent=n?rp(PRICE[n]):'';$('#toBayar').disabled=!n;
   /* selama hasil akhir area ini belum tiba, foto ditutup animasi tunggu */
   const k=c.id+'|'+a.id,wait=AI.on&&!AI.done.has(k)&&!AI.fail.has(k);magic(wait||picking);
   if(wait)aiBlend(c,a).then(u=>{if(!u)AI.fail.add(k);if(S.cap===c&&S.view===a.id&&$('#area').classList.contains('active'))rArea();});}
-const MAGIC=['Mounty lagi menata pemandangannya...','Cahaya dan warnanya sedang dipadukan...','Sebentar lagi, senyumnya jangan hilang ya...'];
+const MAGIC=['Menata latar...','Memadukan cahaya...','Hampir jadi...'];
 let magicT=null,magicI=0,picking=false;
 function magic(on){const el=$('#ai');if(on===el.classList.contains('on'))return;el.classList.toggle('on',on);clearInterval(magicT);
   if(on){magicI=0;$('#aiTxt').textContent=MAGIC[0];magicT=setInterval(()=>{$('#aiTxt').textContent=MAGIC[++magicI%MAGIC.length];},2200);}}
 function rBayar(){const n=S.pick.length,add=$('#addFrame').checked?25000:0;
-  $('#orderName').textContent=n>1?`${n} foto siap dicetak`:'Foto kalian siap dicetak';
+  $('#orderName').innerHTML=`${ic('printer')}${n} foto siap cetak`;
   const pk=$('#picked');pk.className='picked n'+Math.min(n,4);
   pk.innerHTML=S.pick.map((id,i)=>{const a=areaOf(id);return `<div class="frame" style="--r:${[-2,2.5,-1.5,2][i%4]}deg">${resPh(S.cap,a,true)}${CAPTION(a)}</div>`;}).join('');
-  $('#sumLines').innerHTML=S.pick.map(id=>`<div class="rowl item"><span>${areaOf(id).name}</span><span>cetak 4R</span></div>`).join('')+
-    `<div class="rowl"><span>${n} foto + softcopy</span><span>${rp(PRICE[n])}</span></div>`+(add?`<div class="rowl"><span>Bingkai kayu 4R</span><span>${rp(add)}</span></div>`:'');
+  $('#sumLines').innerHTML=S.pick.map(id=>`<div class="rowl item"><span>${areaOf(id).name}</span><span>${ic('printer')}4R</span></div>`).join('')+
+    `<div class="rowl"><span>${ic('image')}${n} foto + ${ic('download')}softcopy</span><span>${rp(PRICE[n])}</span></div>`+(add?`<div class="rowl"><span>${ic('frame')}Bingkai kayu</span><span>${rp(add)}</span></div>`:'');
   $('#sumTot').textContent=rp(PRICE[n]+add);S.total=PRICE[n]+add;}
 const needCap=()=>{if(!S.cap){S.cap=S.caps[0]||demoCaps()[0];S.pick=['danau'];S.view='danau';}if(!S.pick.length)S.pick=['danau'];};
 
@@ -879,18 +934,18 @@ function go(id){
     S.pick.forEach(p=>aiBlend(S.cap,areaOf(p)).then(u=>{if(u)$$('#picked img[data-comp]').forEach(im=>{if(im.dataset.comp.startsWith(S.cap.id+'|'+p+'|'))im.src=u;});}));}
   if(id==='cetak'){needCap();S.paid=true;const list=S.pick.map(areaOf);
     $('#stack').innerHTML=list.slice(0,3).reverse().map((a,k,arr)=>{const d=arr.length-1-k;
-      return `<div class="frame" data-zoom="${a.id}" style="transform:translate(-50%,-50%) translate(${d*30}px,${-d*20}px) rotate(${-2+d*4}deg)">${resPh(S.cap,a,false)}${CAPTION(a)}</div>`;}).join('')+'<span class="tip">Ketuk foto untuk melihat lebih besar</span>';
+      return `<div class="frame" data-zoom="${a.id}" style="transform:translate(-50%,-50%) translate(${d*30}px,${-d*20}px) rotate(${-2+d*4}deg)">${resPh(S.cap,a,false)}${CAPTION(a)}</div>`;}).join('')+`<span class="tip">${ic('zoom')}Ketuk untuk perbesar</span>`;
     const ord=S.order,cap=S.cap,picks=S.pick.slice();
     /* setelah hasil AI siap: tukar gambar di layar, lalu unggah foto final ke pesanan agar bisa diunduh lewat QR */
     Promise.all(picks.map(p=>aiBlend(cap,areaOf(p)))).then(async()=>{
       $$('#stack img[data-comp]').forEach(im=>{const [cid,aid]=im.dataset.comp.split('|'),u=AI.done.get(cid+'|'+aid);if(u)im.src=u;});
       if(ord)for(const p of picks){try{await api(`orders/${ord.code}/photos`,{area:p,image:AI.done.get(cap.id+'|'+p)||await compose(cap,areaOf(p))});}catch(e){}}});
-    qrReal($('#qrSoft'),location.origin+(ord?'/hasil.html?o='+ord.code:'/'));$('#softCode').textContent=ord?'Kode: '+ord.code:'';let p=0;$('#prog').style.width='0';$('#doneE').textContent='Sedang mencetak';$('#doneT').textContent=`Yeay! ${list.length} foto kalian lagi dicetak.`;
+    qrReal($('#qrSoft'),location.origin+(ord?'/hasil.html?o='+ord.code:'/'));$('#softCode').textContent=ord?'Kode '+ord.code:'';let p=0;$('#prog').style.width='0';$('#doneT').innerHTML=`${ic('printer')}Yeay! ${list.length} foto dicetak`;
     /* cetak (animasi): menyiapkan -> foto 1..N -> selesai, lalu kembali sendiri ke halaman depan */
-    const N=list.length,fin=$('#cetak [data-go="cari"]');fin.textContent='Selesai';$('#doneE').textContent='Menyiapkan cetakan';
+    const N=list.length,fin=$('#cetak [data-go="cari"] span');fin.textContent='Selesai';$('#doneE').textContent='Menyiapkan';
     progT=setInterval(()=>{p+=2;$('#prog').style.width=Math.min(p,100)+'%';
-      if(p>=14&&p<100)$('#doneE').textContent=`Mencetak foto ${Math.min(N,1+Math.floor((p-14)/86*N))} dari ${N}`;
-      if(p>=100){clearInterval(progT);$('#doneE').textContent='Selesai';$('#doneT').textContent='Sudah jadi! Ambil cetakannya di laci bawah.';
+      if(p>=14&&p<100)$('#doneE').textContent=`Mencetak ${Math.min(N,1+Math.floor((p-14)/86*N))}/${N}`;
+      if(p>=100){clearInterval(progT);$('#doneE').textContent='Selesai';$('#doneT').innerHTML=`${ic('down')}Ambil di laci bawah`;
         let s=60;fin.textContent=`Selesai (${s})`;progT=setInterval(()=>{s--;fin.textContent=`Selesai (${s})`;if(s<=0)go('cari');},1000);}},200);}
 }
 /* animasi "AI bekerja" saat foto dipilih (simulasi; lihat catatan di README) */
@@ -919,11 +974,11 @@ async function shareFotos(ids){const c=S.cap,files=[];
   files.forEach(f=>{const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);});
   return files.length>1?`${files.length} foto tersimpan sebagai berkas gambar.`:'Foto tersimpan sebagai berkas gambar.';}
 $('#shareBtn').onclick=async()=>{const b=$('#shareBtn');b.disabled=true;$('#shareMsg').textContent=await shareFotos(S.pick).catch(()=>'Gagal menyiapkan foto.');b.disabled=false;};
-$('#lbShare').onclick=async()=>{const b=$('#lbShare'),t=b.textContent;b.disabled=true;const m=await shareFotos([lbArea]).catch(()=>'Gagal menyiapkan foto.');b.disabled=false;b.textContent=m||t;setTimeout(()=>{b.textContent=t;},3000);};
+$('#lbShare').onclick=async()=>{const b=$('#lbShare'),l=b.lastChild,t=l.textContent;b.disabled=true;const m=await shareFotos([lbArea]).catch(()=>'Gagal menyiapkan foto.');b.disabled=false;l.textContent=m||t;setTimeout(()=>{l.textContent=t;},3000);};
 /* popup pratinjau foto hasil di layar Cetak */
 let lbArea='';
 const lbShow=on=>$('#lb').classList.toggle('on',on);
-async function zoom(id){lbArea=id;const a=areaOf(id),c=S.cap;$('#lbCap').textContent=a.name+(S.pick.length>1?`  (${S.pick.indexOf(id)+1} dari ${S.pick.length})`:'');
+async function zoom(id){lbArea=id;const a=areaOf(id),c=S.cap;$('#lbCap').textContent=a.name+(S.pick.length>1?`  ${S.pick.indexOf(id)+1}/${S.pick.length}`:'');
   $$('#lb .lbp,#lb .lbn').forEach(b=>b.style.display=S.pick.length>1?'':'none');lbShow(true);
   $('#lbImg').src=AI.done.get(c.id+'|'+id)||await compose(c,a);}
 $('#addFrame').onchange=rBayar;
@@ -935,20 +990,20 @@ const payStop=()=>{clearTimeout(payT);clearInterval(payTick);$('#qris').classLis
 async function payDone(o){payStop();
   try{S.order=o?await api(`orders/${o.code}/pay`,{method:'dummy'}):null;}catch(e){S.order=null;}
   if(!$('#bayar').classList.contains('active'))return;
-  $('#paidCode').textContent=S.order?'Kode pesanan: '+S.order.code:'Server pesanan tidak menjawab, lanjut tanpa softcopy.';$('#paid').classList.add('on');
+  $('#paidCode').innerHTML=S.order?ic('receipt')+' '+S.order.code:'Tanpa softcopy (server tidak menjawab)';$('#paid').classList.add('on');
   const run=runId;setTimeout(()=>{if(run===runId&&$('#paid').classList.contains('on'))go('cetak');},3500);}
 $('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;let o=null;
   try{o=await api('orders',{areas:S.pick,contact:$('#contact').value,frame:$('#addFrame').checked});}catch(e){}
   b.disabled=false;if(!$('#bayar').classList.contains('active'))return;
-  const tot=o?o.total:S.total;let sec=300;$('#qAmt').textContent=rp(tot);$('#qWait').textContent='Menunggu pembayaran...';
+  const tot=o?o.total:S.total;let sec=300;$('#qAmt').textContent=rp(tot);$('#qWait').textContent='Menunggu...';
   const meta=()=>{$('#qMeta').textContent=(o?'Pesanan '+o.code+' · ':'')+'berlaku '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');};meta();
   qrReal($('#qrPay'),'WE-DUSUN-BAMBU|SIMULASI|'+(o?o.code:'-')+'|'+tot);$('#qris').classList.add('on');
   payTick=setInterval(()=>{sec--;meta();if(sec<=0)payStop();},1000);
-  payT=setTimeout(()=>{$('#qWait').textContent='Pembayaran terdeteksi...';payT=setTimeout(()=>payDone(o),1200);},7000);
+  payT=setTimeout(()=>{$('#qWait').textContent='Terdeteksi...';payT=setTimeout(()=>payDone(o),1200);},7000);
   $('#qrPay').onclick=()=>{clearTimeout(payT);payDone(o);};};
 $('#qCancel').onclick=payStop;
 $('#codeGo').onclick=async()=>{const code=$('#codeIn').value.trim().toUpperCase(),er=$('#codeErr');er.textContent='';
-  try{const r=await fetch('api/orders/'+encodeURIComponent(code));if(!r.ok)throw 0;location.href='hasil.html?o='+code;}catch(e){er.textContent='Kode tidak ditemukan. Periksa lagi 8 karakternya.';}};
+  try{const r=await fetch('api/orders/'+encodeURIComponent(code));if(!r.ok)throw 0;location.href='hasil.html?o='+code;}catch(e){er.textContent='Kode tidak ditemukan.';}};
 
 setInterval(()=>{if(!$('#cari').classList.contains('active')&&left>0){left--;if(left===0&&!$('#cetak').classList.contains('active')){go('cari');return;}} // waktu habis: kembali ke halaman depan
   const t=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');$$('[data-timer]').forEach(e=>e.textContent=t);},1000);
