@@ -52,6 +52,11 @@ input:focus,select:focus{outline:0;border-color:var(--moss)}
 .prev{margin-top:14px;aspect-ratio:16/9;border-radius:12px;background:#10202B;display:grid;place-items:center;color:#9FB3BF;font-size:13px;overflow:hidden;text-align:center;padding:12px}
 .prev img,.prev video{width:100%;height:100%;object-fit:contain;display:block}
 .prev:has(img),.prev:has(video){padding:0}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:999px;background:var(--sand)}
+.seg button{height:42px;border:0;border-radius:999px;background:transparent;font:inherit;font-weight:600;font-size:14px;color:var(--navy);cursor:pointer}
+.seg button[aria-checked=true]{background:var(--navy);color:#fff}
+.seg button:focus-visible{outline:3px solid var(--sun)}
+.trylink{display:inline-block;margin-top:10px;font-size:13px;font-weight:600;color:var(--navy)}
 #rtspBox[hidden],#app[hidden],#gate[hidden]{display:none}
 #gate{max-width:420px;margin:40px auto 0}
 ol{padding-left:20px;color:var(--mute);font-size:13px}
@@ -123,6 +128,16 @@ ol li{margin-top:6px}
           <p class="hint" id="prevCap"></p>
         </div>
         <div class="card">
+          <h2>Tampilan kiosk</h2>
+          <div class="seg" id="modeSeg" role="radiogroup" aria-label="Orientasi tampilan kiosk">
+            <button type="button" role="radio" data-mode="">Otomatis</button>
+            <button type="button" role="radio" data-mode="landscape">Lanskap</button>
+            <button type="button" role="radio" data-mode="portrait">Potret</button>
+          </div>
+          <p class="hint" id="modeHint"></p>
+          <a class="trylink" href="./" target="_blank" rel="noopener">Buka halaman kiosk di tab baru</a>
+        </div>
+        <div class="card">
           <h2>Urutan pasang</h2>
           <ol>
             <li>Aktifkan RTSP di menu kamera, lalu catat alamat IP, nama pengguna, dan kata sandinya.</li>
@@ -172,6 +187,15 @@ $('#form').addEventListener('submit',async e=>{e.preventDefault();const b=$('#sa
   try{const j=await call({source:src(),rtsp_url:$('#url').value.trim(),transport:$('#transport').value,interval:+$('#interval').value,keep:+$('#keep').value,mirror:$('#mirror').checked});
     fill(j.settings);say('Tersimpan. Agen kamera memakai pengaturan baru dalam beberapa detik.','ok');poll();}
   catch(err){say(err.message,'err');}b.disabled=false;});
+
+/* orientasi tampilan kiosk: tersimpan di perangkat ini, dibaca halaman kiosk */
+const MODE_HINT={'':'Mengikuti bentuk layar: layar berdiri memakai tata letak potret, layar mendatar memakai lanskap.',landscape:'Selalu tata letak lanskap (1280 x 800), apa pun bentuk layarnya.',portrait:'Selalu tata letak potret (800 x 1280), apa pun bentuk layarnya.'};
+function modeShow(){let v='';try{v=localStorage.getItem('wedb-mode')||'';}catch(e){}if(!(v in MODE_HINT))v='';
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.mode===v)));
+  $('#modeHint').textContent=MODE_HINT[v]+' Pilihan ini berlaku untuk browser di perangkat ini, jadi atur dari monitor kiosknya.';}
+$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  try{if(b.dataset.mode)localStorage.setItem('wedb-mode',b.dataset.mode);else localStorage.removeItem('wedb-mode');}catch(err){$('#modeHint').textContent='Browser ini menolak menyimpan pilihan.';return;}modeShow();});
+modeShow();
 
 /* status + gambar terbaru */
 let lastId='',mode='',webcam=null;

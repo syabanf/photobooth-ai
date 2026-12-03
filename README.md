@@ -91,3 +91,7 @@ Sengaja diabaikan `.gitignore` karena berisi rahasia atau data tamu. Di server t
 - `data/` — `photobooth.db` (SQLite pesanan), `data/orders/<kode>/` (foto tamu), `data/ai/` (cache hasil AI + hitungan harian).
 
 Untuk memasang di mesin baru: clone repo, `cp .env.example .env`, isi `OPENAI_API_KEY`, buat `data/`, lalu `project-up`.
+
+## Pilihan orientasi
+- Di `/pengaturan.html`, kartu "Tampilan kiosk" punya tiga pilihan: Otomatis, Lanskap, Potret. Pilihan tersimpan di browser perangkat itu (`localStorage` kunci `wedb-mode`) dan dibaca halaman kiosk, jadi atur dari monitor kiosknya.
+- `?mode=portrait` atau `?mode=landscape` di alamat tetap menang atas pilihan tersimpan.

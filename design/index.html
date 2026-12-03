@@ -957,7 +957,10 @@ setInterval(()=>{if(!$('#cari').classList.contains('active')&&left>0){left--;if(
 /* tampilan live adalah bawaan. ?tinjau memunculkan bilah "Peta layar" untuk meninjau desain. */
 const Q=new URLSearchParams(location.search),KIOSK=!Q.has('tinjau'),NAVH=KIOSK?0:40;
 if(KIOSK)$('#nav').style.display='none';
-let MODE=Q.get('mode');
+/* orientasi: ?mode= di alamat menang; kalau tidak ada, pakai pilihan di /pengaturan.html (tersimpan di perangkat ini); kosong = ikut bentuk layar */
+const savedMode=()=>{try{const v=localStorage.getItem('wedb-mode');return v==='portrait'||v==='landscape'?v:null;}catch(e){return null;}};
+let MODE=Q.get('mode')||savedMode();
+addEventListener('storage',e=>{if(e.key==='wedb-mode'&&!Q.get('mode')){MODE=savedMode();fit();}}); // ganti pilihan di tab pengaturan langsung terasa di tab kiosk
 /* tombol di bilah "Peta layar" untuk berpindah antara potret dan lanskap */
 const modeBtn=document.createElement('button');modeBtn.style.cssText='margin-left:14px;border:1px solid #5d665a;color:#fff';$('#nav').appendChild(modeBtn);
 modeBtn.onclick=()=>{MODE=document.body.classList.contains('portrait')?'landscape':'portrait';fit();};
