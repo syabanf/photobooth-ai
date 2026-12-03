@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pratinjau ukuran kiosk 3D · WE Photo Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#194E76;--ink:#414042;--mute:#77787A;--line:#DCE8EE;--sun:#F3D03E;--sand:#E9F6FC}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:#eef4f8}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+#view{position:fixed;inset:0}
+#labels{position:fixed;inset:0;pointer-events:none}
+.panel{position:fixed;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(25,78,118,.10)}
+#side{left:20px;top:20px;bottom:20px;width:320px;padding:22px;overflow:auto;display:flex;flex-direction:column;gap:18px}
+h1{font-size:19px;font-weight:700;line-height:1.25}
+.eyebrow{font-size:10px;letter-spacing:2.4px;text-transform:uppercase;color:var(--navy);font-weight:600;margin-bottom:6px}
+h2{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:1.4px;margin-bottom:8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:7px 13px;border-radius:999px;background:var(--sand);font-size:13px;font-weight:500}
+.seg button.on{background:var(--navy);color:#fff}
+.toggles label{display:flex;align-items:center;gap:10px;font-size:13px;padding:5px 0;cursor:pointer}
+.toggles input{accent-color:var(--navy);width:16px;height:16px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-weight:600;white-space:nowrap;padding-left:10px}
+.note{font-size:11.5px;color:var(--mute);line-height:1.5}
+#views{left:50%;transform:translateX(calc(-50% + 170px));bottom:20px;padding:6px;display:flex;gap:4px}
+#views button{padding:8px 16px;border-radius:999px;font-size:13px;font-weight:500}
+#views button.on{background:var(--ink);color:#fff}
+.dim{font-size:11.5px;font-weight:600;color:#fff;background:var(--navy);padding:2px 7px;border-radius:999px;white-space:nowrap}
+.dim.alt{background:#D83E39}
+.tag{font-size:11px;font-weight:600;color:var(--ink);background:rgba(255,255,255,.92);padding:2px 8px;border-radius:6px;white-space:nowrap;border:1px solid var(--line)}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="labels"></div>
+
+<aside id="side" class="panel">
+  <div>
+    <div class="eyebrow">WE Photo Studio × Dusun Bambu</div>
+    <h1>Pratinjau ukuran kiosk photobooth</h1>
+  </div>
+  <div>
+    <h2>Model</h2>
+    <div class="seg" id="models">
+      <button data-m="A" class="on">A · Kabinet</button>
+      <button data-m="B">B · Dudukan</button>
+      <button data-m="AB">Bandingkan</button>
+    </div>
+  </div>
+  <div class="toggles">
+    <h2>Tampilan</h2>
+    <label><input type="checkbox" id="tDims" checked> Garis ukuran</label>
+    <label><input type="checkbox" id="tArt" checked> Grafis branding</label>
+    <label><input type="checkbox" id="tXray"> Tembus pandang (isi dalam)</label>
+    <label><input type="checkbox" id="tHuman" checked> Orang 170 cm sebagai skala</label>
+  </div>
+  <div>
+    <h2 id="specTitle">Spesifikasi</h2>
+    <table id="spec"></table>
+  </div>
+  <p class="note" id="specNote"></p>
+  <p class="note">Satuan mm. Seret untuk memutar, gulir untuk zoom, klik kanan untuk menggeser. Semua angka dari gambar konsep, bukan untuk fabrikasi.</p>
+</aside>
+
+<nav id="views" class="panel">
+  <button data-v="persp" class="on">Perspektif</button>
+  <button data-v="front">Depan</button>
+  <button data-v="side">Samping</button>
+  <button data-v="top">Atas</button>
+</nav>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+// Ukuran dari kiosk_dimension_drawing.pdf (A) dan photobooth_kiosk_drawing.pdf (B). Posisi yang tidak tertulis diukur dari skala gambar.
+const SPEC = {
+  A: {
+    title: 'Model A · kabinet 850 × 550 × 1800',
+    rows: [
+      ['Lebar × dalam × tinggi', '850 × 550 × 1800'],
+      ['Dalam terpasang (layar dan celah menonjol)', '605,6'],
+      ['Layar 22" area aktif', '487 × 274'],
+      ['Bingkai layar, miring 10°', '540 × 320'],
+      ['Celah cetak (bukaan bersih)', '520 × 28'],
+      ['Printer DNP DS-RX1HS', '320 × 350,5 × 279,4'],
+      ['Kamera Canon EOS 200D II', '122,4 × 69,8 × 92,6'],
+      ['Lensa EF-S 18-55 (asumsi)', 'Ø66,5 × 61,8'],
+      ['Ruang PC', '300 × 270 × 100'],
+      ['Rangka pipa', '30 × 30'],
+      ['Panel / lubang kamera', '2 / Ø76'],
+      ['Alas / kaki penyetel', '100 / 20'],
+    ],
+    note: 'Sumber: kiosk_dimension_drawing.pdf. Tinggi kap atas (118), posisi layar, letak printer, bingkai celah (600 × 80) dan pintu servis bawah diukur dari skala gambar.',
+  },
+  B: {
+    title: 'Model B · dudukan 700 × 500 × 1650',
+    rows: [
+      ['Selubung total (L × D × T)', '700 × 500 × 1650'],
+      ['Kabinet (L × D)', '600 × 420'],
+      ['Tinggi kabinet', '±1116'],
+      ['Pelat alas', '700 × 500 × 55'],
+      ['Kaki (4 buah)', '50 × 50 × 459'],
+      ['Pelat atas dudukan', '647 × 467 × 20'],
+      ['Layar sentuh 22" area aktif', '487 × 274'],
+      ['Bingkai layar (dari gambar)', '503 × 296'],
+      ['Printer DNP DS-RX1HS', '320 × 351 × 282'],
+      ['Kamera Canon EOS 200D II', '122,4 × 92,6 × 69,8'],
+      ['Jendela kamera oval (dari gambar)', '90 × 145'],
+      ['Celah cetak sisi kiri (dari gambar)', '190 × 92'],
+    ],
+    note: 'Sumber: photobooth_kiosk_drawing.pdf. Hanya 1650 × 700 × 500 yang tertulis sebagai acuan. Lebar 600 dan dalam 420 bertanda "assumed"; ukuran lain diukur dari skala gambar. Badan printer dan kamera mengikuti spesifikasi pabrik; rasio layar 16:9 diasumsikan.',
+  },
+};
+
+const C = { navy: 0x194E76, white: 0xf7f8f6, dark: 0x1d2226, glow: 0xffb54d, steel: 0x8b97a0 };
+
+/* ---------- scene ---------- */
+const host = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+host.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer({ element: document.getElementById('labels') });
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeef4f8);
+scene.fog = new THREE.Fog(0xeef4f8, 9000, 22000);
+
+const persp = new THREE.PerspectiveCamera(35, 1, 10, 50000);
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -20000, 20000);
+let camera = persp;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xc9d6de, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(2500, 4000, 3000);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -2500, right: 2500, top: 2500, bottom: -2500, near: 100, far: 12000 });
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.7);
+fill.position.set(-3000, 1500, -1000);
+scene.add(fill);
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000), new THREE.MeshStandardMaterial({ color: 0xf3f7fa, roughness: 1 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+const grid = new THREE.GridHelper(6000, 60, 0xb9cbd7, 0xd8e3ea);
+grid.position.y = 0.5;
+scene.add(grid);
+
+/* ---------- helpers ---------- */
+const shells = [];   // material yang menjadi tembus pandang saat mode x-ray
+const insides = [];  // objek isi dalam yang hanya tampil saat x-ray
+const arts = [];     // bidang grafis branding
+
+function mat(color, opts = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, ...opts });
+}
+function shellMat(color, opts) { const m = mat(color, opts); shells.push(m); return m; }
+
+function mesh(geo, material, parent, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+// box dengan titik acuan di sisi bawah (y = dasar)
+function box(w, h, d, material, parent, x, yBottom, z) {
+  return mesh(new THREE.BoxGeometry(w, h, d), material, parent, x, yBottom + h / 2, z);
+}
+function roundRectShape(w, h, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+function label(text, parent, x, y, z, cls = 'dim') {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.textContent = text;
+  const o = new CSS2DObject(el);
+  o.position.set(x, y, z);
+  parent.add(o);
+  return o;
+}
+
+/* garis ukuran: dari a ke b, dengan garis bantu ke arah off */
+const dimMat = new THREE.LineBasicMaterial({ color: C.navy });
+const dimMatAlt = new THREE.LineBasicMaterial({ color: 0xD83E39 });
+function dim(group, a, b, off, text, alt = false) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), O = new THREE.Vector3(...off);
+  const A2 = A.clone().add(O), B2 = B.clone().add(O);
+  const dir = B2.clone().sub(A2).normalize();
+  const tick = O.clone().normalize().multiplyScalar(40);
+  const pts = [A, A2.clone().add(tick), B, B2.clone().add(tick), A2, B2];
+  // tanda ujung miring 45°
+  const t = dir.clone().add(O.clone().normalize()).normalize().multiplyScalar(30);
+  pts.push(A2.clone().sub(t), A2.clone().add(t), B2.clone().sub(t), B2.clone().add(t));
+  const g = new THREE.BufferGeometry().setFromPoints(pts);
+  group.add(new THREE.LineSegments(g, alt ? dimMatAlt : dimMat));
+  const mid = A2.clone().add(B2).multiplyScalar(0.5);
+  label(text, group, mid.x, mid.y, mid.z, alt ? 'dim alt' : 'dim');
+}
+
+/* ---------- tekstur kanvas ---------- */
+const imgCache = {};
+function loadImg(src) {
+  return imgCache[src] ??= new Promise(res => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => res(null);
+    i.src = src;
+  });
+}
+const RAINBOW = ['#F38786', '#F6BC93', '#FCE47E', '#5A975E', '#73CDEE'];
+function rainbow(ctx, x, y, w, h) {
+  RAINBOW.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(x + (w / 5) * i, y, w / 5 + 1, h); });
+}
+function drawFit(ctx, img, cx, cy, w) {
+  if (!img) return;
+  const h = w * img.height / img.width;
+  ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+}
+function tinted(img, color) {
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+/* bidang grafis berukuran w × h mm; draw(ctx, mm→px) menggambar dengan y dihitung dari tepi atas bidang */
+function artPlane(parent, w, h, draw, { pos, rotY = 0, emissive = false }) {
+  const S = 1.4;
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(w * S); cv.height = Math.round(h * S);
+  const ctx = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  ctx.scale(S, S);
+  Promise.resolve(draw(ctx)).then(() => { tex.needsUpdate = true; });
+  const m = emissive
+    ? new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })
+    : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, transparent: true });
+  const plane = mesh(new THREE.PlaneGeometry(w, h), m, parent, ...pos);
+  plane.rotation.y = rotY;
+  plane.castShadow = false;
+  if (!emissive) { arts.push(plane); shells.push(m); }
+  return plane;
+}
+const IMG = p => loadImg('img/brand/' + p);
+
+async function drawScreen(ctx, w, h, variant) {
+  const logo = await IMG('logo.png');
+  if (variant === 'start') {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#1d4a3c'); g.addColorStop(1, '#15392f');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#3f9a52';
+    ctx.beginPath(); ctx.moveTo(0, h * .8);
+    ctx.bezierCurveTo(w * .35, h * .62, w * .6, h * .95, w, h * .58); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(w / 2 - 70, h * .18, 140, 64, 14); ctx.fill();
+    drawFit(ctx, logo, w / 2, h * .18 + 32, 110);
+    ctx.font = '500 22px Poppins'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+    ctx.fillText('Sentuh untuk mulai', w / 2, h * .5);
+    return;
+  }
+  ctx.scale(w / 708, h / 398);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 708, 398);
+  drawFit(ctx, logo, 42, 26, 50);
+  ctx.font = '600 15px Poppins'; ctx.fillStyle = '#414042'; ctx.textAlign = 'left';
+  ctx.fillText('Yang mana foto kalian?', 18, 66);
+  const tones = ['#c9d9e4', '#e7d6c4', '#d4e2cf', '#e8cfd0', '#dcd5e8', '#f1e3b5'];
+  ctx.fillStyle = '#c9d9e4'; ctx.fillRect(18, 80, 180, 150);
+  ctx.fillStyle = '#5A975E'; ctx.beginPath(); ctx.roundRect(40, 250, 100, 26, 13); ctx.fill();
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+    ctx.fillStyle = tones[(r * 4 + c) % tones.length];
+    ctx.fillRect(220 + c * 120, 20 + r * 125, 110, 110);
+  }
+}
+
+/* Canon EOS 200D II (122,4 × 92,6 × 69,8) dengan EF-S 18-55 (Ø66,5 × 61,8); muka lensa di zFront, menghadap +z */
+function canon(parent, x, y, zFront) {
+  const g = new THREE.Group();
+  const m = mat(0x22262a, { roughness: 0.5 });
+  const lens = mesh(new THREE.CylinderGeometry(33.25, 33.25, 61.8, 32), m, g, 0, 0, -61.8 / 2);
+  lens.rotation.x = Math.PI / 2;
+  box(122.4, 92.6, 69.8, m, g, 0, -92.6 / 2 + 12, -61.8 - 69.8 / 2);
+  g.position.set(x, y, zFront);
+  parent.add(g);
+  return g;
+}
+
+/* ---------- orang 170 cm ---------- */
+function human(x) {
+  const g = new THREE.Group();
+  const m = mat(0xa9b6bf, { roughness: 0.8 });
+  mesh(new THREE.CapsuleGeometry(55, 780, 6, 12), m, g, -95, 445, 0);
+  mesh(new THREE.CapsuleGeometry(55, 780, 6, 12), m, g, 95, 445, 0);
+  mesh(new THREE.CapsuleGeometry(170, 300, 8, 16), m, g, 0, 1200, 0).scale.set(1, 1, 0.6);
+  mesh(new THREE.CapsuleGeometry(42, 520, 6, 12), m, g, -235, 1180, 0);
+  mesh(new THREE.CapsuleGeometry(42, 520, 6, 12), m, g, 235, 1180, 0);
+  mesh(new THREE.SphereGeometry(105, 24, 16), m, g, 0, 1595, 0);
+  g.position.x = x;
+  label('170 cm', g, 0, 1760, 0, 'tag');
+  return g;
+}
+
+/* ---------- Model A: kabinet ---------- */
+function buildA() {
+  const W = 850, D = 550, H = 1800, FEET = 20, BASE = 100, HOOD = 118;
+  const zF = D / 2;
+  const root = new THREE.Group(), dims = new THREE.Group();
+  const navy = shellMat(C.navy, { roughness: 0.7 });
+  const body = shellMat(C.white, { roughness: 0.6 });
+  const black = mat(C.dark, { roughness: 0.4 });
+
+  // kaki penyetel dan alas
+  const foot = new THREE.CylinderGeometry(22, 26, FEET, 20);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(foot, mat(0x444a4f), root, sx * (W / 2 - 50), FEET / 2, sz * (D / 2 - 50));
+  box(W, BASE, D, navy, root, 0, FEET, 0);
+  const yBody = FEET + BASE, yHood = H - HOOD;
+  box(W, yHood - yBody, D, body, root, 0, yBody, 0);
+  box(W, HOOD, D, navy, root, 0, yHood, 0);
+
+  // lubang kamera Ø76 di tengah kap atas, kamera Canon di belakangnya
+  const yCam = yHood + HOOD / 2;
+  const hole = mesh(new THREE.CylinderGeometry(38, 38, 4, 40), mat(0x0b0d0f), root, 0, yCam, zF + 1);
+  hole.rotation.x = Math.PI / 2;
+  mesh(new THREE.TorusGeometry(41, 4, 10, 40), mat(0x0f2f48), root, 0, yCam, zF + 2);
+
+  // layar 22" miring 10°: tepi atas rata muka depan, tepi bawah menonjol 320·sin10° = 55,6 → dalam terpasang 605,6
+  const BZ_W = 540, BZ_H = 320, BZ_T = 30, TILT = THREE.MathUtils.degToRad(10);
+  const yBezelTop = 1575;
+  const pivot = new THREE.Group();
+  pivot.position.set(0, yBezelTop, zF);
+  pivot.rotation.x = -TILT;
+  root.add(pivot);
+  mesh(new THREE.BoxGeometry(BZ_W, BZ_H, BZ_T), black, pivot, 0, -BZ_H / 2, -BZ_T / 2);
+  artPlane(pivot, 487, 274, ctx => drawScreen(ctx, 487, 274, 'app'), { pos: [0, -BZ_H / 2, 0.6], emissive: true });
+
+  // celah cetak: bingkai 600 × 80 menonjol 40, bukaan bersih 520 × 28
+  const ySlot = 756;
+  box(600, 80, 40, black, root, 0, ySlot - 40, zF + 20);
+  box(520, 28, 4, mat(0x050607), root, 0, ySlot - 14, zF + 39);
+
+  // pintu servis bawah
+  const door = new THREE.Mesh(new THREE.BoxGeometry(818, 500, 3), body);
+  door.position.set(0, 140 + 250, zF + 1.5);
+  root.add(door);
+  const doorEdge = new THREE.LineSegments(new THREE.EdgesGeometry(door.geometry), new THREE.LineBasicMaterial({ color: 0x9fb4c2 }));
+  doorEdge.position.copy(door.position);
+  root.add(doorEdge);
+
+  // isi dalam: rangka 30 × 30, printer DNP, kamera, PC
+  const steel = mat(C.steel, { metalness: 0.6, roughness: 0.4 });
+  const inside = new THREE.Group();
+  const T = 30, ix = W / 2 - 2 - T / 2, iz = D / 2 - 2 - T / 2;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(T, H - yBody - 2, T, steel, inside, sx * ix, yBody, sz * iz);
+  for (const y of [yBody, 1150, yHood - T]) {
+    for (const sz of [-1, 1]) box(W - 4, T, T, steel, inside, 0, y, sz * iz);
+    for (const sx of [-1, 1]) box(T, T, D - 4, steel, inside, sx * ix, y, 0);
+  }
+  // dari tampak samping: dasar printer 392 dari lantai, muka depan 80 di belakang panel depan
+  box(320, 279.4, 350.5, mat(0xF3D03E, { roughness: 0.5 }), inside, 0, 392, zF - 80 - 350.5 / 2);
+  label('DNP DS-RX1HS 320 × 350,5 × 279,4', inside, 0, 392 + 140, zF - 255, 'tag');
+  canon(inside, 0, yCam, zF - 2);
+  label('Canon 200D II + 18-55', inside, 0, yCam - 90, zF - 100, 'tag');
+  box(300, 100, 270, mat(0x5A975E, { roughness: 0.5 }), inside, 0, yBody + T, -D / 2 + 2 + 135 + 40);
+  label('PC 300 × 270 × 100', inside, 0, yBody + 160, -D / 2 + 180, 'tag');
+  inside.visible = false;
+  insides.push(inside);
+  root.add(inside);
+
+  // grafis depan (di atas pintu dan sekitar layar) dan samping
+  const artH = yHood - yBody;
+  const toTop = h => yHood - h; // tinggi dari lantai → jarak dari tepi atas bidang
+  artPlane(root, W, artH, async ctx => {
+    const [db, scn] = await Promise.all([IMG('dusun-bambu.png'), IMG('scene.png')]);
+    ctx.fillStyle = '#194E76'; ctx.fillRect(0, 0, W, toTop(1120));
+    const g = ctx.createLinearGradient(0, toTop(1120), 0, artH);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, '#d9eef8');
+    ctx.fillStyle = g; ctx.fillRect(0, toTop(1120), W, artH);
+    drawFit(ctx, db, W / 2, toTop(1060), 430);
+    ctx.font = '500 22px Poppins'; ctx.fillStyle = '#414042'; ctx.textAlign = 'center';
+    ctx.letterSpacing = '9px'; ctx.fillText('PHOTO STUDIO', W / 2 + 4, toTop(995));
+    ctx.letterSpacing = '0px';
+    ctx.fillStyle = '#F3D03E'; ctx.beginPath(); ctx.roundRect(W / 2 - 170, toTop(905), 340, 58, 29); ctx.fill();
+    ctx.font = '600 24px Poppins'; ctx.fillStyle = '#414042'; ctx.fillText('Ambil cetakan di sini', W / 2, toTop(866));
+    drawFit(ctx, scn, W / 2, toTop(300), 780);
+    rainbow(ctx, 0, artH - 40, W, 40);
+  }, { pos: [0, yBody + artH / 2, zF + 3.4] });
+
+  const drawSide = async ctx => {
+    const [logo, cl, mo] = await Promise.all([IMG('logo.png'), IMG('clouds.png'), IMG('mounty.png')]);
+    ctx.fillStyle = '#194E76'; ctx.fillRect(0, 0, D, toTop(1120));
+    if (logo) drawFit(ctx, tinted(logo, '#fff'), D / 2, toTop(1400), 340);
+    const g = ctx.createLinearGradient(0, toTop(1120), 0, artH);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d9eef8');
+    ctx.fillStyle = g; ctx.fillRect(0, toTop(1120), D, artH);
+    ctx.fillStyle = '#F3D03E'; ctx.beginPath(); ctx.arc(90, toTop(1010), 42, 0, 7); ctx.fill();
+    drawFit(ctx, cl, D / 2 + 60, toTop(990), 380);
+    drawFit(ctx, mo, D / 2, toTop(400), 480);
+    rainbow(ctx, 0, artH - 40, D, 40);
+  };
+  artPlane(root, D, artH, drawSide, { pos: [W / 2 + 1, yBody + artH / 2, 0], rotY: Math.PI / 2 });
+  artPlane(root, D, artH, drawSide, { pos: [-W / 2 - 1, yBody + artH / 2, 0], rotY: -Math.PI / 2 });
+
+  // garis ukuran
+  dim(dims, [-W / 2, 0, zF], [W / 2, 0, zF], [0, 0, 260], '850');
+  dim(dims, [W / 2, 0, -D / 2], [W / 2, 0, D / 2], [260, 0, 0], '550');
+  dim(dims, [-W / 2, 0, zF], [-W / 2, H, zF], [-220, 0, 0], '1800');
+  dim(dims, [W / 2, H, -D / 2], [W / 2, H, zF + 55.6], [180, 0, 0], '605,6 terpasang', true);
+  dim(dims, [-BZ_W / 2, yBezelTop, zF], [BZ_W / 2, yBezelTop, zF], [0, 40, 0], 'Layar 22" · bingkai 540 × 320 · miring 10°', true);
+  dim(dims, [-260, ySlot, zF + 40], [260, ySlot, zF + 40], [0, -110, 0], 'Celah 520 × 28', true);
+  dim(dims, [W / 2, 0, zF], [W / 2, FEET + BASE, zF], [140, 0, 0], 'Alas 100 + kaki 20', true);
+  return { root, dims, W, D, H };
+}
+
+/* ---------- Model B: kabinet bulat di atas dudukan ---------- */
+function buildB() {
+  const W = 700, D = 500, H = 1650;
+  const CW = 600, CD = 420, PLATE = 55, LEG = 459, TOP = 20;
+  const yLeg = PLATE, yTop = PLATE + LEG, yCab = yTop + TOP, CH = H - yCab, R = 60;
+  const root = new THREE.Group(), dims = new THREE.Group();
+  const white = shellMat(C.white, { roughness: 0.45 });
+  const black = mat(C.dark, { roughness: 0.35 });
+  const glow = new THREE.MeshBasicMaterial({ color: C.glow, toneMapped: false });
+
+  // pelat alas dengan strip cahaya di bawahnya
+  mesh(new RoundedBoxGeometry(W, PLATE, D, 4, 22), white, root, 0, PLATE / 2, 0);
+  mesh(new RoundedBoxGeometry(W + 8, 6, D + 8, 2, 3), glow, root, 0, 4, 0).castShadow = false;
+  const under = new THREE.PointLight(C.glow, 25000, 900, 2);
+  under.position.set(0, 30, 0);
+  root.add(under);
+
+  // kaki 50 × 50
+  const lx = CW / 2 - 11 - 25, lz = CD / 2 - 15 - 25;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(50, LEG, 50, white, root, sx * lx, yLeg, sz * lz);
+  mesh(new RoundedBoxGeometry(647, TOP, 467, 2, 8), white, root, 0, yTop + TOP / 2, 0);
+
+  // kabinet bulat
+  mesh(new RoundedBoxGeometry(CW, CH, CD, 8, R), white, root, 0, yCab + CH / 2, 0);
+  const zF = CD / 2;
+  // bingkai cahaya depan
+  const outer = roundRectShape(CW - 40, CH - 40, 46);
+  outer.holes.push(roundRectShape(CW - 54, CH - 54, 40));
+  mesh(new THREE.ShapeGeometry(outer, 12), glow, root, 0, yCab + CH / 2, zF + 0.8).castShadow = false;
+
+  // jendela kamera oval 90 × 145, 67 dari tepi atas; lensa Ø66,5 terlihat di dalamnya
+  const yCam = H - 67 - 72.5;
+  mesh(new THREE.ExtrudeGeometry(roundRectShape(90, 145, 45), { depth: 4, bevelEnabled: false }), black, root, 0, yCam, zF - 2);
+  const glass = mesh(new THREE.CylinderGeometry(30, 30, 4, 32), mat(0x0b0d0f, { metalness: 0.4, roughness: 0.15 }), root, 0, yCam, zF + 2);
+  glass.rotation.x = Math.PI / 2;
+  mesh(new THREE.TorusGeometry(31, 3, 8, 32), mat(0x666e75, { metalness: 0.7, roughness: 0.3 }), root, 0, yCam, zF + 2.5);
+
+  // layar sentuh 22": bingkai 503 × 296, 340 dari tepi atas, area aktif 487 × 274
+  const yScr = H - 340 - 148;
+  box(503, 296, 10, black, root, 0, yScr - 148, zF - 4);
+  artPlane(root, 487, 274, ctx => drawScreen(ctx, 487, 274, 'start'), { pos: [0, yScr, zF + 1.2], emissive: true });
+
+  // celah cetak 190 × 92 di sisi kiri, tengahnya 886 dari lantai
+  const ySlot = 886;
+  const slot = mesh(new THREE.ExtrudeGeometry(roundRectShape(190, 92, 14), { depth: 4, bevelEnabled: false }), mat(0x050607), root, -CW / 2 + 2, ySlot, 5);
+  slot.rotation.y = -Math.PI / 2;
+
+  // isi dalam: printer DNP diputar menghadap celah kiri, kamera Canon, PC
+  const inside = new THREE.Group();
+  box(350.5, 279.4, 320, mat(0xF3D03E), inside, -CW / 2 + 15 + 350.5 / 2, ySlot - 70, 5);
+  label('DNP DS-RX1HS 320 × 351 × 282', inside, -60, ySlot + 250, 5, 'tag');
+  canon(inside, 0, yCam, zF - 2);
+  label('Canon 200D II', inside, 0, yCam - 90, zF - 100, 'tag');
+  box(300, 100, 270, mat(0x5A975E), inside, 0, yCab + 40, -20);
+  label('Ruang PC (perkiraan)', inside, 0, yCab + 190, 0, 'tag');
+  inside.visible = false;
+  insides.push(inside);
+  root.add(inside);
+
+  // grafis depan dan samping pada bidang datar kabinet
+  const fy0 = yCab + R, fH = CH - 2 * R, fW = CW - 2 * R;
+  const toTop = h => (yCab + CH - R) - h;
+  artPlane(root, fW, fH, async ctx => {
+    const [logo, scn] = await Promise.all([IMG('logo.png'), IMG('scene.png')]);
+    drawFit(ctx, logo, fW / 2, toTop(905), 250);
+    drawFit(ctx, scn, fW / 2, toTop(fy0 + 95), fW);
+  }, { pos: [0, fy0 + fH / 2, zF + 0.6] });
+  const sW = CD - 2 * R;
+  const drawSide = async ctx => {
+    const [logo, trees, cl] = await Promise.all([IMG('logo.png'), IMG('trees.png'), IMG('clouds.png')]);
+    drawFit(ctx, logo, sW / 2, toTop(1490), 150);
+    drawFit(ctx, cl, sW / 2, toTop(1300), 260);
+    drawFit(ctx, trees, sW / 2, toTop(fy0 + 120), sW);
+  };
+  artPlane(root, sW, fH, drawSide, { pos: [-CW / 2 - 0.6, fy0 + fH / 2, 0], rotY: -Math.PI / 2 });
+  artPlane(root, sW, fH, drawSide, { pos: [CW / 2 + 0.6, fy0 + fH / 2, 0], rotY: Math.PI / 2 });
+
+  dim(dims, [-W / 2, 0, D / 2], [W / 2, 0, D / 2], [0, 0, 240], '700');
+  dim(dims, [W / 2, 0, -D / 2], [W / 2, 0, D / 2], [240, 0, 0], '500');
+  dim(dims, [-W / 2, 0, D / 2], [-W / 2, H, D / 2], [-200, 0, 0], '1650');
+  dim(dims, [-CW / 2, yTop - 60, zF], [CW / 2, yTop - 60, zF], [0, 0, 0.01], '600', true);
+  dim(dims, [CW / 2, yTop - 60, -CD / 2], [CW / 2, yTop - 60, CD / 2], [0.01, 0, 0], '420', true);
+  dim(dims, [CW / 2, yCab, zF], [CW / 2, H, zF], [150, 0, 0], 'Kabinet ±1116', true);
+  dim(dims, [CW / 2, 0, zF], [CW / 2, yCab, zF], [150, 0, 0], 'Dudukan 534', true);
+  dim(dims, [-243.5, yScr + 148, zF], [243.5, yScr + 148, zF], [0, 40, 0], 'Layar 22" · 487 × 274', true);
+  return { root, dims, W, D, H };
+}
+
+const models = { A: buildA(), B: buildB() };
+for (const m of Object.values(models)) { scene.add(m.root); m.root.add(m.dims); }
+const person = human(0);
+scene.add(person);
+
+/* ---------- state dan UI ---------- */
+const state = { model: 'A', view: 'persp' };
+const $ = id => document.getElementById(id);
+
+function layout() {
+  const keys = state.model === 'AB' ? ['A', 'B'] : [state.model];
+  const gap = 900;
+  const widths = keys.map(k => models[k].W);
+  const total = widths.reduce((a, b) => a + b, 0) + gap * (keys.length - 1);
+  let x = -total / 2;
+  for (const k of ['A', 'B']) models[k].root.visible = keys.includes(k);
+  keys.forEach((k, i) => { models[k].root.position.x = x + widths[i] / 2; x += widths[i] + gap; });
+  person.position.x = -total / 2 - 550;
+
+  const k = state.model === 'AB' ? null : state.model;
+  $('specTitle').textContent = k ? SPEC[k].title : 'A dan B berdampingan';
+  const rows = k ? SPEC[k].rows : [['Model A (L × D × T)', '850 × 550 × 1800'], ['Model B (L × D × T)', '700 × 500 × 1650'], ['Selisih tinggi', '150'], ['Selisih tapak', '150 × 50']];
+  $('spec').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+  $('specNote').textContent = k ? SPEC[k].note : 'Garis biru: ukuran luar. Garis merah: ukuran turunan atau perkiraan.';
+  setView(state.view, true);
+}
+
+function fitSize() {
+  const keys = state.model === 'AB' ? ['A', 'B'] : [state.model];
+  const w = keys.reduce((a, k) => a + models[k].W, 0) + (keys.length - 1) * 900 + ($('tHuman').checked ? 1300 : 0);
+  return { w: Math.max(w, 1600), h: 1800 };
+}
+
+const ctlP = new OrbitControls(persp, renderer.domElement);
+const ctlO = new OrbitControls(ortho, renderer.domElement);
+for (const c of [ctlP, ctlO]) { c.enableDamping = true; c.target.set(0, 850, 0); }
+ctlP.maxPolarAngle = Math.PI / 2 - 0.02;
+ctlP.minDistance = 600; ctlP.maxDistance = 14000;
+ctlO.enableRotate = false;
+
+function setView(v, keepZoom = false) {
+  state.view = v;
+  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  const { w, h } = fitSize();
+  if (v === 'persp') {
+    camera = persp;
+    ctlP.enabled = true; ctlO.enabled = false;
+    if (!keepZoom || !persp.userData.set) {
+      const dist = Math.max(w, h) * 2.4;
+      persp.position.set(dist * 0.55, 1300, dist * 0.85);
+      ctlP.target.set(0, 850, 0);
+      persp.userData.set = true;
+    }
+    ctlP.update();
+  } else {
+    camera = ortho;
+    ctlP.enabled = false; ctlO.enabled = true;
+    const target = new THREE.Vector3(0, v === 'top' ? 0 : 900, 0);
+    const pos = { front: [0, 900, 6000], side: [6000, 900, 0], top: [0, 6000, 0.01] }[v];
+    ortho.up.set(0, v === 'top' ? 0 : 1, v === 'top' ? -1 : 0);
+    ortho.position.set(...pos);
+    ctlO.target.copy(target);
+    ortho.userData.span = v === 'top' ? Math.max(w, 1400) * 0.75 : Math.max(w * 0.5, h * 0.6);
+    ortho.zoom = 1;
+    resize();
+    ctlO.update();
+  }
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h);
+  labelRenderer.setSize(w, h);
+  // geser pusat gambar ke kanan agar model tidak tertutup panel kiri (340 px)
+  const shift = w > 900 ? 170 : 0;
+  persp.aspect = w / h;
+  persp.setViewOffset(w, h, -shift, 0, w, h);
+  const s = ortho.userData.span || 1300, k = s / h * 2, a = w / h;
+  ortho.left = -s * a - shift * k; ortho.right = s * a - shift * k; ortho.top = s; ortho.bottom = -s;
+  ortho.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+document.querySelectorAll('#models button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#models button').forEach(x => x.classList.toggle('on', x === b));
+  state.model = b.dataset.m;
+  persp.userData.set = false;
+  layout();
+});
+document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
+$('tDims').onchange = e => Object.values(models).forEach(m => m.dims.visible = e.target.checked);
+$('tArt').onchange = e => arts.forEach(a => a.visible = e.target.checked);
+$('tHuman').onchange = e => { person.visible = e.target.checked; };
+$('tXray').onchange = e => {
+  const on = e.target.checked;
+  shells.forEach(m => { m.transparent = true; m.opacity = on ? 0.16 : 1; m.depthWrite = !on; m.needsUpdate = true; });
+  insides.forEach(g => g.visible = on);
+};
+
+// label CSS2D mengikuti visibilitas induk
+function syncLabels(obj) {
+  obj.traverse(o => { if (o.isCSS2DObject) { let v = true, p = o; while (p) { if (!p.visible) { v = false; break; } p = p.parent; } o.element.style.display = v ? '' : 'none'; } });
+}
+
+resize();
+layout();
+renderer.setAnimationLoop(() => {
+  (camera === persp ? ctlP : ctlO).update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+  syncLabels(scene);
+});
+</script>
+</body>
+</html>
