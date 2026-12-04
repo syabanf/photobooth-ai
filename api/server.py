@@ -6,10 +6,18 @@ AI penyatu foto (OpenAI):
   GET  /api/health
   POST /api/blend                      {"area":"danau","image":"data:image/jpeg;base64,..."}
 
-Pesanan (pembayaran masih DUMMY, tidak ada uang yang ditagih):
+Pesanan:
   POST /api/orders                     {"areas":["danau","api"],"contact":"08..","frame":false}
   GET  /api/orders/<kode>              status, total, daftar foto
-  POST /api/orders/<kode>/pay          {"method":"dummy"}   -> status "paid"
+  POST /api/orders/<kode>/charge       buat tagihan: QRIS Midtrans, atau {"provider":"simulasi"}
+  GET  /api/orders/<kode>/status       status bayar; pesanan Midtrans yang masih menunggu dicek ke Midtrans
+  POST /api/orders/<kode>/pay          {"method":"dummy"}   -> status "paid" (hanya mode simulasi)
+  POST /api/payment/notify             webhook Midtrans (tanda tangan SHA512 diperiksa)
+  GET  /api/payment/settings           (header X-Admin-Pin) mode, lingkungan, kunci server disamarkan
+  POST /api/payment/settings           (header X-Admin-Pin) simpan
+  POST /api/payment/test               (header X-Admin-Pin) uji kunci Midtrans
+  GET  /api/admin/sales?from=&to=      (header X-Admin-Pin) rekap penjualan per hari, area, metode
+  GET  /api/admin/sales.csv?from=&to=  (header X-Admin-Pin) daftar pesanan lunas sebagai CSV
   POST /api/orders/<kode>/photos       {"area":"danau","image":"data:image/jpeg;base64,..."}  (setelah lunas)
   GET  /api/orders/<kode>/photo/<area>.jpg
 
@@ -25,7 +33,8 @@ Kamera antrean lewat RTSP (browser tidak bisa membuka RTSP, jadi camera/agent.py
 
 Data: SQLite di /data/photobooth.db, foto pesanan di /data/orders/<kode>/<area>.jpg,
 cache AI di /data/ai/<sha256>.jpg, hitungan AI harian di /data/ai/count-YYYYMMDD.txt,
-pengaturan kamera di /data/camera.json, frame kamera di /data/captures/<id>.jpg.
+pengaturan kamera di /data/camera.json, frame kamera di /data/captures/<id>.jpg,
+pengaturan pembayaran (termasuk kunci server Midtrans) di /data/payment.json (mode 600).
 """
 import base64
 import datetime
@@ -39,6 +48,7 @@ import sqlite3
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -57,6 +67,7 @@ AI_DIR = DATA + "/ai"
 ORDER_DIR = DATA + "/orders"
 CAP_DIR = DATA + "/captures"
 CAM_FILE = DATA + "/camera.json"
+PAY_FILE = DATA + "/payment.json"
 DB_PATH = DATA + "/photobooth.db"
 IMG_DIR = os.environ.get("IMG_DIR", "/site/img")
 LOCK = threading.Lock()
@@ -155,6 +166,184 @@ def cap_prune(keep):
             pass
 
 
+# ---------- pembayaran ----------
+# mode "simulasi" = layar QRIS tiruan yang lunas sendiri; "midtrans" = QRIS asli lewat Midtrans Core API.
+# env "sandbox" = akun uji Midtrans (tidak ada uang sungguhan), "production" = menagih uang sungguhan.
+PAY_DEFAULT = {"mode": "midtrans" if PAYMENT_MODE == "midtrans" else "simulasi", "env": "sandbox",
+               "server_key": "", "client_key": "", "merchant_id": "", "expiry": 15}
+MIDTRANS_BASE = {"sandbox": "https://api.sandbox.midtrans.com", "production": "https://api.midtrans.com"}
+KEY_PREFIX = {"sandbox": "SB-Mid-", "production": "Mid-"}
+PAID_STATES = ("settlement", "capture")
+DEAD_STATES = ("expire", "cancel", "deny", "failure")
+
+
+def pay_load():
+    cfg = dict(PAY_DEFAULT)
+    try:
+        with open(PAY_FILE) as f:
+            cfg.update({k: v for k, v in json.load(f).items() if k in PAY_DEFAULT})
+    except (OSError, ValueError):
+        pass
+    return cfg
+
+
+def pay_save(cfg):
+    tmp = PAY_FILE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(cfg, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, PAY_FILE)
+
+
+def mask(key):
+    return key[:len(key.split("-")[0]) + 5] + "••••" + key[-4:] if len(key) > 12 else ("••••" if key else "")
+
+
+def pay_public(cfg):
+    """Pengaturan untuk browser admin: kunci server tidak pernah dikirim utuh."""
+    return dict(cfg, server_key=mask(cfg["server_key"]), has_server_key=bool(cfg["server_key"]))
+
+
+def pay_validate(req, old):
+    cfg = dict(old)
+    if req.get("mode") not in ("simulasi", "midtrans"):
+        raise ValueError("mode pembayaran harus simulasi atau midtrans")
+    if req.get("env") not in ("sandbox", "production"):
+        raise ValueError("lingkungan harus sandbox atau production")
+    cfg["mode"], cfg["env"] = req["mode"], req["env"]
+    pre = KEY_PREFIX[cfg["env"]]
+    sk = str(req.get("server_key") or "").strip()
+    if sk and "•" not in sk:  # kolom kosong atau masih berisi versi samaran = kunci lama dipakai
+        if not re.match(r"^[A-Za-z0-9_\-:]{10,120}$", sk) or not sk.startswith(pre + "server-"):
+            raise ValueError("server key %s harus diawali %sserver-" % (cfg["env"], pre))
+        cfg["server_key"] = sk
+    elif cfg["server_key"] and not cfg["server_key"].startswith(pre + "server-"):
+        raise ValueError("server key tersimpan bukan untuk %s, isi ulang server key" % cfg["env"])
+    ck = str(req.get("client_key") or "").strip()
+    if ck and not (re.match(r"^[A-Za-z0-9_\-:]{10,120}$", ck) and ck.startswith(pre + "client-")):
+        raise ValueError("client key %s harus diawali %sclient-" % (cfg["env"], pre))
+    cfg["client_key"] = ck
+    mid = str(req.get("merchant_id") or "").strip()
+    if mid and not re.match(r"^[A-Za-z0-9]{4,20}$", mid):
+        raise ValueError("merchant ID hanya huruf dan angka")
+    cfg["merchant_id"] = mid
+    cfg["expiry"] = max(5, min(60, int(req.get("expiry") or 15)))
+    if cfg["mode"] == "midtrans" and not cfg["server_key"]:
+        raise ValueError("isi server key Midtrans dulu")
+    return cfg
+
+
+def midtrans(cfg, method, path, body=None):
+    """Panggil Midtrans; kembalikan (kode HTTP, isi JSON). MIDTRANS_BASE_URL hanya untuk uji lokal."""
+    base = os.environ.get("MIDTRANS_BASE_URL") or MIDTRANS_BASE[cfg["env"]]
+    auth = base64.b64encode((cfg["server_key"] + ":").encode()).decode()
+    req = urllib.request.Request(base + path, method=method, data=json.dumps(body).encode() if body else None,
+                                 headers={"Authorization": "Basic " + auth, "Accept": "application/json",
+                                          "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except ValueError:
+            return e.code, {}
+
+
+def apply_status(ref, tx):
+    """Terapkan status transaksi Midtrans ke pesanan. Lunas hanya bila nominalnya sama dengan total pesanan."""
+    state = str(tx.get("transaction_status", ""))
+    with db() as c:
+        row = c.execute("SELECT * FROM orders WHERE pay_ref=?", (ref,)).fetchone()
+        if not row or row["status"] == "paid":
+            return row
+        if state in PAID_STATES and tx.get("fraud_status", "accept") != "deny":
+            try:
+                gross = int(float(tx.get("gross_amount", 0)))
+            except (TypeError, ValueError):
+                gross = 0
+            if gross != row["total"]:
+                print("midtrans nominal tidak cocok", ref, gross, row["total"], flush=True)
+                c.execute("UPDATE orders SET pay_state='mismatch' WHERE code=?", (row["code"],))
+            else:
+                c.execute("UPDATE orders SET status='paid', pay_method='midtrans', pay_state=?, paid_at=? WHERE code=?",
+                          (state, now(), row["code"]))
+        elif state:
+            c.execute("UPDATE orders SET pay_state=? WHERE code=?", (state, row["code"]))
+        return c.execute("SELECT * FROM orders WHERE code=?", (row["code"],)).fetchone()
+
+
+def method_key(row):
+    if row["pay_method"] == "midtrans":
+        return "midtrans" if row["pay_env"] == "production" else "midtrans-sandbox"
+    return "simulasi" if row["pay_method"] else "-"
+
+
+# ---------- rekap penjualan ----------
+R_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def date_range(q):
+    today = datetime.date.today()
+    try:
+        to = datetime.date.fromisoformat(q.get("to", "")) if R_DATE.match(q.get("to", "")) else today
+        frm = datetime.date.fromisoformat(q.get("from", "")) if R_DATE.match(q.get("from", "")) else to - datetime.timedelta(days=6)
+    except ValueError:
+        raise ValueError("tanggal tidak sah")
+    if frm > to:
+        frm, to = to, frm
+    if (to - frm).days > 366:
+        raise ValueError("rentang paling panjang satu tahun")
+    return frm, to
+
+
+def sales_rows(frm, to):
+    with db() as c:
+        return c.execute("SELECT * FROM orders WHERE substr(created,1,10) BETWEEN ? AND ? ORDER BY created",
+                         (frm.isoformat(), to.isoformat())).fetchall()
+
+
+def sales(frm, to):
+    rows = sales_rows(frm, to)
+    days = {}
+    d = frm
+    while d <= to:
+        days[d.isoformat()] = {"date": d.isoformat(), "orders": 0, "paid": 0, "revenue": 0, "photos": 0, "frames": 0}
+        d += datetime.timedelta(days=1)
+    area, method, hours = {}, {}, [0] * 24
+    for r in rows:
+        day = days[r["created"][:10]]
+        day["orders"] += 1
+        if r["status"] != "paid":
+            continue
+        picked = json.loads(r["areas"])
+        day["paid"] += 1
+        day["revenue"] += r["total"]
+        day["photos"] += len(picked)
+        day["frames"] += r["frame"]
+        hours[int(r["created"][11:13])] += 1
+        for a in picked:
+            area[a] = area.get(a, 0) + 1
+        m = method.setdefault(method_key(r), {"paid": 0, "revenue": 0})
+        m["paid"] += 1
+        m["revenue"] += r["total"]
+    daylist = list(days.values())
+    tot = {k: sum(x[k] for x in daylist) for k in ("orders", "paid", "revenue", "photos", "frames")}
+    tot["real_revenue"] = method.get("midtrans", {}).get("revenue", 0)
+    return {"from": frm.isoformat(), "to": to.isoformat(), "totals": tot, "days": daylist, "hours": hours,
+            "areas": sorted(({"area": k, "photos": v} for k, v in area.items()), key=lambda x: -x["photos"]),
+            "methods": method}
+
+
+def sales_csv(frm, to):
+    out = ["kode,dibuat,dibayar,status,metode,area,jumlah_foto,bingkai,total"]
+    for r in sales_rows(frm, to):
+        picked = json.loads(r["areas"])
+        out.append(",".join([r["code"], r["created"], r["paid_at"] or "", r["status"], method_key(r),
+                             '"%s"' % " ".join(picked), str(len(picked)), "ya" if r["frame"] else "tidak", str(r["total"])]))
+    return ("﻿" + "\r\n".join(out) + "\r\n").encode("utf-8")  # BOM supaya Excel membaca UTF-8
+
+
 def db():
     con = sqlite3.connect(DB_PATH, timeout=10)
     con.row_factory = sqlite3.Row
@@ -168,6 +357,12 @@ with db() as _c:
         "areas TEXT NOT NULL, contact TEXT, frame INTEGER NOT NULL DEFAULT 0,"
         "pay_method TEXT, paid_at TEXT)"
     )
+    # kolom pembayaran Midtrans, ditambahkan ke basis data lama bila belum ada
+    _have = {r[1] for r in _c.execute("PRAGMA table_info(orders)")}
+    for _col in ("pay_ref", "pay_env", "pay_state", "pay_qr", "pay_expiry"):
+        if _col not in _have:
+            _c.execute("ALTER TABLE orders ADD COLUMN %s TEXT" % _col)
+    _c.execute("CREATE INDEX IF NOT EXISTS orders_pay_ref ON orders(pay_ref)")
 
 
 def now():
@@ -258,7 +453,7 @@ def order_json(row):
     return {
         "code": code, "status": row["status"], "total": row["total"], "areas": json.loads(row["areas"]),
         "frame": bool(row["frame"]), "created": row["created"], "paid_at": row["paid_at"],
-        "pay_method": row["pay_method"], "photos": photos,
+        "pay_method": row["pay_method"], "pay_state": row["pay_state"], "photos": photos,
     }
 
 
@@ -273,7 +468,7 @@ def admin_summary():
     hours = [0] * 24
     for r in paid:
         hours[int(r["created"][11:13])] += 1
-    cfg = cam_load()
+    cfg, pay = cam_load(), pay_load()
     return {
         "date": today, "now": now(),
         "today": {"orders": len(day), "paid": len(paid), "pending": len(day) - len(paid),
@@ -282,14 +477,19 @@ def admin_summary():
         "all_time": {"paid": total_paid[0], "revenue": total_paid[1]},
         "hours": hours,
         "orders": [{"code": r["code"], "created": r["created"], "status": r["status"], "total": r["total"],
-                    "areas": json.loads(r["areas"]), "frame": bool(r["frame"]), "contact": bool(r["contact"])} for r in rows[:25]],
+                    "areas": json.loads(r["areas"]), "frame": bool(r["frame"]), "contact": bool(r["contact"]),
+                    "method": method_key(r), "pay_state": r["pay_state"],
+                    "qr_url": r["pay_qr"] if r["pay_env"] == "sandbox" and r["status"] != "paid" else ""} for r in rows[:25]],
         "system": {"camera": dict(cam_status(), source=cfg["source"]), "ai": {"on": bool(KEY), "used": used(), "limit": DAILY_LIMIT},
-                   "payment": PAYMENT_MODE, "captures": len(cap_list(10000))},
+                   "payment": {"mode": pay["mode"], "env": pay["env"], "ready": bool(pay["server_key"])},
+                   "captures": len(cap_list(10000))},
     }
 
 
 R_ORDER = re.compile(r"^/api/orders/([A-Z2-9]{8})$")
 R_PAY = re.compile(r"^/api/orders/([A-Z2-9]{8})/pay$")
+R_CHARGE = re.compile(r"^/api/orders/([A-Z2-9]{8})/charge$")
+R_STATUS = re.compile(r"^/api/orders/([A-Z2-9]{8})/status$")
 R_PHOTOS = re.compile(r"^/api/orders/([A-Z2-9]{8})/photos$")
 R_PHOTO = re.compile(r"^/api/orders/([A-Z2-9]{8})/photo/([a-z0-9]+)\.jpg$")
 R_CAP = re.compile(r"^/api/captures/(\d{13})\.jpg$")
@@ -370,7 +570,7 @@ class H(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0].rstrip("/")
         if path == "/api/health":
             return self.send(200, {"ok": True, "ai": bool(KEY), "used": used(), "limit": DAILY_LIMIT,
-                                   "model": MODEL, "payment": PAYMENT_MODE})
+                                   "model": MODEL, "payment": pay_load()["mode"]})
         if path == "/api/camera":
             cfg = cam_load()
             return self.send(200, dict(cam_status(), source=cfg["source"], interval=cfg["interval"]))
@@ -381,6 +581,29 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"settings": cfg, "status": cam_status(), "agent_ready": bool(CAMERA_TOKEN)})
         if path == "/api/admin/summary":
             return self.send(200, admin_summary()) if self.admin() else None
+        if path in ("/api/admin/sales", "/api/admin/sales.csv"):
+            if not self.admin():
+                return
+            q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
+            try:
+                frm, to = date_range(q)
+            except ValueError as e:
+                return self.send(400, {"error": str(e)})
+            if path.endswith(".csv"):
+                data = sales_csv(frm, to)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Disposition", 'attachment; filename="penjualan-%s-%s.csv"' % (frm, to))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return self.wfile.write(data)
+            return self.send(200, sales(frm, to))
+        if path == "/api/payment/settings":
+            return self.send(200, {"settings": pay_public(pay_load())}) if self.admin() else None
+        m = R_STATUS.match(path)
+        if m:
+            return self.order_status(m.group(1))
         if path == "/api/camera/agent":
             if not self.agent():
                 return
@@ -447,6 +670,22 @@ class H(BaseHTTPRequestHandler):
             if state in ("idle", "connecting", "ok", "error"):
                 CAM_STATUS.update(state=state, message=str(req.get("message", ""))[:300], at=time.time())
             return self.send(200, {"ok": True})
+        if path == "/api/payment/notify":
+            return self.notify(req)
+        if path == "/api/payment/settings":
+            if not self.admin():
+                return
+            try:
+                cfg = pay_validate(req, pay_load())
+            except (ValueError, TypeError) as e:
+                return self.send(400, {"error": str(e)})
+            pay_save(cfg)
+            return self.send(200, {"settings": pay_public(cfg)})
+        if path == "/api/payment/test":
+            return self.pay_test() if self.admin() else None
+        m = R_CHARGE.match(path)
+        if m:
+            return self.charge(m.group(1))
         if path == "/api/blend":
             return self.blend(req)
         if path == "/api/orders":
@@ -473,15 +712,88 @@ class H(BaseHTTPRequestHandler):
         self.send(201, order_json(self.get_order(code)))
 
     def pay(self, code, req):
+        """Pelunasan simulasi. Ditolak bila mode pembayaran Midtrans aktif."""
         row = self.get_order(code)
         if not row:
             return self.send(404, {"error": "pesanan tidak ditemukan"})
-        if PAYMENT_MODE != "dummy" or req.get("method") != "dummy":
-            return self.send(400, {"error": "hanya pembayaran dummy yang tersedia"})
+        if pay_load()["mode"] != "simulasi" or req.get("method") != "dummy":
+            return self.send(400, {"error": "pembayaran simulasi tidak aktif"})
         if row["status"] != "paid":
             with db() as c:
-                c.execute("UPDATE orders SET status='paid', pay_method='dummy', paid_at=? WHERE code=?", (now(), code))
+                c.execute("UPDATE orders SET status='paid', pay_method='simulasi', paid_at=? WHERE code=?", (now(), code))
         self.send(200, order_json(self.get_order(code)))
+
+    def charge(self, code):
+        """Buat tagihan QRIS Midtrans. order_id Midtrans = kode + waktu, karena Midtrans menolak order_id yang sama dua kali."""
+        row = self.get_order(code)
+        if not row:
+            return self.send(404, {"error": "pesanan tidak ditemukan"})
+        if row["status"] == "paid":
+            return self.send(409, {"error": "pesanan sudah lunas"})
+        cfg = pay_load()
+        if cfg["mode"] != "midtrans":
+            return self.send(200, {"provider": "simulasi", "total": row["total"]})
+        ref = "%s-%d" % (code, time.time())
+        body = {"payment_type": "qris", "transaction_details": {"order_id": ref, "gross_amount": row["total"]},
+                "custom_expiry": {"expiry_duration": cfg["expiry"], "unit": "minute"}}
+        try:
+            st, j = midtrans(cfg, "POST", "/v2/charge", body)
+        except Exception as e:  # jaringan putus, DNS, timeout
+            print("midtrans charge error", repr(e), flush=True)
+            return self.send(502, {"error": "Midtrans tidak bisa dihubungi"})
+        qr = j.get("qr_string")
+        # URL gambar QR dari Midtrans: di sandbox, URL ini ditempel ke simulator QRIS untuk "membayar"
+        qr_url = next((x.get("url") for x in j.get("actions") or [] if x.get("name") == "generate-qr-code"), "")
+        if st >= 300 or str(j.get("status_code")) != "201" or not qr:
+            print("midtrans charge ditolak", st, json.dumps(j)[:400], flush=True)
+            return self.send(502, {"error": "Midtrans menolak tagihan: %s" % (j.get("status_message") or st)})
+        expiry = (datetime.datetime.now() + datetime.timedelta(minutes=cfg["expiry"])).isoformat(timespec="seconds")
+        with db() as c:
+            c.execute("UPDATE orders SET pay_ref=?, pay_env=?, pay_state='pending', pay_qr=?, pay_expiry=? WHERE code=?",
+                      (ref, cfg["env"], qr_url, expiry, code))
+        self.send(200, {"provider": "midtrans", "env": cfg["env"], "qr_string": qr, "total": row["total"],
+                        "expires_in": cfg["expiry"] * 60})
+
+    def order_status(self, code):
+        """Status untuk kiosk yang menunggu. Kiosk di LAN tidak menerima webhook, jadi tiap tanya ikut mengecek Midtrans."""
+        row = self.get_order(code)
+        if not row:
+            return self.send(404, {"error": "pesanan tidak ditemukan"})
+        if row["status"] != "paid" and row["pay_ref"] and row["pay_state"] not in DEAD_STATES:
+            cfg = pay_load()
+            if cfg["server_key"] and cfg["env"] == row["pay_env"]:
+                try:
+                    st, j = midtrans(cfg, "GET", "/v2/%s/status" % urllib.parse.quote(row["pay_ref"]))
+                    if st < 300 and str(j.get("order_id")) == row["pay_ref"]:
+                        row = apply_status(row["pay_ref"], j) or row
+                except Exception as e:
+                    print("midtrans status error", repr(e), flush=True)
+        self.send(200, {"code": code, "status": row["status"], "pay_state": row["pay_state"], "total": row["total"]})
+
+    def notify(self, req):
+        """Webhook Midtrans. Tanda tangan = SHA512(order_id + status_code + gross_amount + server key)."""
+        cfg = pay_load()
+        ref = str(req.get("order_id", ""))
+        raw = ref + str(req.get("status_code", "")) + str(req.get("gross_amount", "")) + cfg["server_key"]
+        sig = hashlib.sha512(raw.encode()).hexdigest()
+        if not cfg["server_key"] or not hmac.compare_digest(sig, str(req.get("signature_key", ""))):
+            return self.send(401, {"error": "tanda tangan tidak sah"})
+        row = apply_status(ref, req)
+        self.send(200 if row else 404, {"ok": bool(row)})
+
+    def pay_test(self):
+        """Uji kunci: tanya status order_id acak. Kunci sah dijawab 404 (transaksi tidak ada), kunci salah 401."""
+        cfg = pay_load()
+        if not cfg["server_key"]:
+            return self.send(400, {"error": "server key belum disimpan"})
+        try:
+            st, j = midtrans(cfg, "GET", "/v2/uji-%s/status" % uuid.uuid4().hex[:12])
+        except Exception as e:
+            return self.send(502, {"error": "Midtrans tidak bisa dihubungi (%s)" % type(e).__name__})
+        code = str(j.get("status_code") or st)
+        if code in ("401", "403"):
+            return self.send(200, {"ok": False, "message": "Kunci ditolak Midtrans. Periksa server key dan lingkungan (sandbox/production)."})
+        return self.send(200, {"ok": True, "message": "Kunci diterima Midtrans %s." % cfg["env"]})
 
     def add_photo(self, code, req):
         row = self.get_order(code)

@@ -57,9 +57,20 @@
 ## Branding
 - Mengikuti panduan "WE Mascot Character": logo, Mounty, pelangi pastel, ilustrasi datar. Aset hasil potong dari PDF ada di `design/img/brand/`.
 
-## Pesanan dan pembayaran (dummy)
-- `PAYMENT_MODE=dummy` di `.env`: tombol "Bayar sekarang (dummy)" membuat pesanan lalu langsung menandainya lunas. Tidak ada uang yang ditagih.
-- Endpoint: `POST /api/orders`, `GET /api/orders/<kode>`, `POST /api/orders/<kode>/pay`, `POST /api/orders/<kode>/photos`, `GET /api/orders/<kode>/photo/<area>.jpg`.
+## Pesanan dan pembayaran
+- Penyedia diatur di `/pengaturan.html`, bagian Pembayaran (PIN `ADMIN_PIN`):
+  - **Simulasi**: QR tiruan yang lunas sendiri setelah 7 detik. Tidak ada uang yang ditagih. Bawaan bila belum diatur.
+  - **Midtrans QRIS**: tagihan QRIS lewat Midtrans Core API (`/v2/charge`, `payment_type=qris`). Pilih Sandbox untuk uji coba tanpa uang sungguhan, Production untuk menagih sungguhan.
+- Server key Midtrans tersimpan di `data/payment.json` (mode 600) dan tidak pernah dikirim utuh ke browser. Server key sandbox harus diawali `SB-Mid-server-`, production `Mid-server-`. Tombol "Uji kunci" memastikan Midtrans menerima kuncinya.
+- Kiosk menanyakan `GET /api/orders/<kode>/status` tiap 3 detik selama QR tampil, dan server meneruskan pertanyaan itu ke Midtrans. Jadi kiosk di jaringan lokal tetap jalan tanpa webhook. Untuk server publik, isi Notification URL di dashboard Midtrans dengan `https://<domain>/api/payment/notify`; tanda tangan SHA512 diperiksa.
+- Pesanan baru lunas bila nominal dari Midtrans sama dengan total pesanan di server.
+- Uji sandbox: QR sandbox tidak bisa dibayar aplikasi asli. Di Dasbor operator, tekan "Salin URL QR" pada pesanan yang menunggu, tempel di simulator QRIS sandbox Midtrans (`simulator.sandbox.midtrans.com/v2/qris/index`), lalu bayar.
+- Endpoint: `POST /api/orders`, `GET /api/orders/<kode>`, `POST /api/orders/<kode>/charge`, `GET /api/orders/<kode>/status`, `POST /api/orders/<kode>/pay` (hanya simulasi), `POST /api/payment/notify`, `POST /api/orders/<kode>/photos`, `GET /api/orders/<kode>/photo/<area>.jpg`.
+
+## Rekap penjualan
+- Dasbor operator (`/operator.html`) punya bagian "Rekap penjualan": rentang Hari ini, 7 hari, 30 hari, Bulan ini, atau tanggal bebas (maksimal satu tahun).
+- Isinya pendapatan tercatat, uang masuk sungguhan (hanya Midtrans production), pesanan lunas dan persentase yang dibayar, foto terjual, tabel per hari, area terlaris, dan pembagian per metode bayar. Pembayaran sandbox dan simulasi ditandai bukan uang sungguhan.
+- "Unduh CSV" mengunduh semua pesanan dalam rentang itu (`GET /api/admin/sales.csv`), bisa dibuka di Excel.
 - Data pesanan di `data/photobooth.db` (SQLite, tabel `orders`), foto final di `data/orders/<kode>/<area>.jpg`.
 - Softcopy: `design/hasil.html?o=<kode>`. QR di layar Cetak mengarah ke sana; menu "Ambil hasil foto" menerima kode 8 karakter.
 - Harga dihitung di server (`PRICE_STEPS` di `api/server.py`) dan harus sama dengan `PRICE` di `design/index.html`.

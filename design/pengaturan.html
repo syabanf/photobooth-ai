@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Pengaturan kamera · WE Photo Studio</title>
+<title>Pengaturan · WE Photo Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -57,7 +57,11 @@ input:focus,select:focus{outline:0;border-color:var(--moss)}
 .seg button[aria-checked=true]{background:var(--navy);color:#fff}
 .seg button:focus-visible{outline:3px solid var(--sun)}
 .trylink{display:inline-block;margin-top:10px;font-size:13px;font-weight:600;color:var(--navy)}
-#rtspBox[hidden],#app[hidden],#gate[hidden]{display:none}
+#rtspBox[hidden],#mtBox[hidden],#app[hidden],#gate[hidden]{display:none}
+.btn.ghost{background:#fff;color:var(--navy);border:2px solid var(--line);box-shadow:none}
+.warnbox{margin-top:12px;padding:10px 14px;border-radius:12px;background:#FDF3E7;color:#A85A12;font-size:13px;font-weight:500}
+.warnbox[hidden]{display:none}
+.sect{margin-top:34px}
 #gate{max-width:420px;margin:40px auto 0}
 ol{padding-left:20px;color:var(--mute);font-size:13px}
 ol li{margin-top:6px}
@@ -68,7 +72,7 @@ ol li{margin-top:6px}
 <header><a class="home" href="./">← Halaman utama</a><a class="home dash" href="operator.html">Dasbor operator</a><img src="img/brand/logo-tag.png" alt="WE Family Playground"></header>
 <main>
   <section id="gate" class="card">
-    <h2>Pengaturan kamera</h2>
+    <h2>Pengaturan</h2>
     <p class="hint">Halaman ini untuk petugas. Masukkan PIN admin.</p>
     <form id="pinForm">
       <label for="pin">PIN admin</label>
@@ -148,6 +152,51 @@ ol li{margin-top:6px}
         </div>
       </div>
     </div>
+
+    <h1 class="sect">Pembayaran</h1>
+    <p class="sub">Kiosk menagih lewat QRIS. Pakai Midtrans sandbox untuk uji coba tanpa uang sungguhan.</p>
+    <div class="cols">
+      <form class="card" id="payForm">
+        <h2>Penyedia</h2>
+        <div class="pick">
+          <label><input type="radio" name="pmode" value="simulasi"><b>Simulasi</b>QR tiruan, lunas sendiri setelah 7 detik</label>
+          <label><input type="radio" name="pmode" value="midtrans"><b>Midtrans QRIS</b>Tagihan QRIS lewat Midtrans</label>
+        </div>
+        <div id="mtBox">
+          <label>Lingkungan</label>
+          <div class="pick">
+            <label><input type="radio" name="penv" value="sandbox"><b>Sandbox (trial)</b>Akun uji, tidak ada uang yang ditagih</label>
+            <label><input type="radio" name="penv" value="production"><b>Production</b>Menagih uang sungguhan</label>
+          </div>
+          <p class="warnbox" id="prodWarn" hidden>Production menagih uang sungguhan dari pengunjung. Uji dulu di sandbox.</p>
+          <label for="skey">Server key <small>dashboard Midtrans: Settings &gt; Access Keys</small></label>
+          <input id="skey" type="password" class="url" autocomplete="off" spellcheck="false">
+          <p class="hint" id="skeyHint"></p>
+          <label for="ckey">Client key <small>opsional, untuk catatan</small></label>
+          <input id="ckey" type="text" class="url" autocomplete="off" spellcheck="false">
+          <div class="half">
+            <div><label for="mid">Merchant ID <small>opsional</small></label><input id="mid" type="text" autocomplete="off"></div>
+            <div><label for="pexp">Batas bayar <small>menit</small></label><input id="pexp" type="number" min="5" max="60"></div>
+          </div>
+          <label for="notifyUrl">Notification URL <small>tempel di Settings &gt; Payment &gt; Notification URL</small></label>
+          <input id="notifyUrl" type="text" class="url" readonly>
+          <p class="hint">Kiosk di jaringan lokal tetap jalan tanpa URL ini: kiosk menanyakan status ke Midtrans tiap 3 detik selama QR tampil.</p>
+        </div>
+        <div class="acts"><button class="btn" id="paySave">Simpan</button><button type="button" class="btn ghost" id="payTest">Uji kunci</button><span class="msg" id="payMsg"></span></div>
+      </form>
+
+      <div class="card">
+        <h2>Uji coba sandbox</h2>
+        <ol>
+          <li>Masuk ke dashboard.midtrans.com dan pindah ke lingkungan Sandbox.</li>
+          <li>Salin server key (diawali <span class="url">SB-Mid-server-</span>) ke formulir. Pilih Midtrans QRIS dan Sandbox, Simpan, lalu tekan Uji kunci.</li>
+          <li>Di kiosk, pilih foto lalu tekan Bayar. QR Midtrans muncul dengan tanda Sandbox.</li>
+          <li>QR sandbox tidak bisa dibayar dengan aplikasi asli. Buka Dasbor operator, tekan "Salin URL QR" di pesanan yang menunggu, lalu tempel di simulator QRIS sandbox Midtrans dan bayar.</li>
+          <li>Kiosk mendeteksi pelunasan dalam beberapa detik dan lanjut ke layar Cetak.</li>
+        </ol>
+        <a class="trylink" href="https://simulator.sandbox.midtrans.com/v2/qris/index" target="_blank" rel="noopener">Buka simulator QRIS sandbox</a>
+      </div>
+    </div>
   </section>
 </main>
 <script>
@@ -180,13 +229,39 @@ function fill(s){document.querySelector(`input[name=source][value=${s.source}]`)
 const say=(t,cls)=>{const m=$('#msg');m.textContent=t;m.className='msg '+(cls||'');};
 
 async function open(){const j=await call();$('#gate').hidden=true;$('#app').hidden=false;fill(j.settings);
-  if(!j.agent_ready)say('CAMERA_TOKEN belum diisi di server, agen kamera belum bisa berjalan.','err');poll();setInterval(poll,3000);}
+  if(!j.agent_ready)say('CAMERA_TOKEN belum diisi di server, agen kamera belum bisa berjalan.','err');poll();setInterval(poll,3000);
+  pcall('settings').then(p=>pfill(p.settings)).catch(e=>psay(e.message,'err'));}
 $('#pinForm').addEventListener('submit',async e=>{e.preventDefault();PIN=$('#pin').value.trim();$('#pinMsg').textContent='';
   try{await open();try{sessionStorage.setItem('wedb-pin',PIN);}catch(e){}}catch(err){$('#pinMsg').textContent=err.message;}});
 $('#form').addEventListener('submit',async e=>{e.preventDefault();const b=$('#save');b.disabled=true;say('Menyimpan...');
   try{const j=await call({source:src(),rtsp_url:$('#url').value.trim(),transport:$('#transport').value,interval:+$('#interval').value,keep:+$('#keep').value,mirror:$('#mirror').checked});
     fill(j.settings);say('Tersimpan. Agen kamera memakai pengaturan baru dalam beberapa detik.','ok');poll();}
   catch(err){say(err.message,'err');}b.disabled=false;});
+
+/* pembayaran: simulasi atau Midtrans QRIS. Server key tidak pernah dikirim balik utuh; kolom kosong = kunci lama dipakai */
+const pcall=async(p,body)=>{const r=await fetch('api/payment/'+p,{method:body?'POST':'GET',cache:'no-store',
+  headers:{'X-Admin-Pin':PIN,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  let j={};try{j=await r.json();}catch(e){}
+  if(!r.ok)throw new Error(j.error||(r.status===404?'Backend belum diperbarui. Jalankan ulang service api.':'Server tidak menjawab ('+r.status+')'));return j;};
+const psay=(t,cls)=>{const m=$('#payMsg');m.textContent=t;m.className='msg '+(cls||'');};
+const radio=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value;
+let PAYSET=null;
+function pshow(){const mt=radio('pmode')==='midtrans',env=radio('penv')||'sandbox',pre=env==='sandbox'?'SB-Mid-':'Mid-';
+  $('#mtBox').hidden=!mt;$('#prodWarn').hidden=env!=='production';$('#payTest').hidden=!mt;
+  $('#skey').placeholder=pre+'server-xxxxxxxx';$('#ckey').placeholder=pre+'client-xxxxxxxx';
+  const keep=PAYSET&&PAYSET.has_server_key&&PAYSET.env===env;
+  $('#skeyHint').textContent=keep?'Tersimpan: '+PAYSET.server_key+'. Kosongkan kolom untuk tetap memakai kunci ini.':'Belum ada server key untuk '+env+'.';}
+function pfill(s){PAYSET=s;document.querySelector(`input[name=pmode][value=${s.mode}]`).checked=true;
+  document.querySelector(`input[name=penv][value=${s.env}]`).checked=true;
+  $('#skey').value='';$('#ckey').value=s.client_key||'';$('#mid').value=s.merchant_id||'';$('#pexp').value=s.expiry;
+  $('#notifyUrl').value=location.origin+'/api/payment/notify';pshow();}
+document.querySelectorAll('input[name=pmode],input[name=penv]').forEach(r=>r.addEventListener('change',pshow));
+$('#payForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#paySave');b.disabled=true;psay('Menyimpan...');
+  try{const j=await pcall('settings',{mode:radio('pmode'),env:radio('penv'),server_key:$('#skey').value.trim(),client_key:$('#ckey').value.trim(),merchant_id:$('#mid').value.trim(),expiry:+$('#pexp').value});
+    pfill(j.settings);psay(j.settings.mode==='midtrans'?'Tersimpan. Tekan Uji kunci untuk memastikan kunci diterima Midtrans.':'Tersimpan. Kiosk memakai pembayaran simulasi.','ok');}
+  catch(err){psay(err.message,'err');}b.disabled=false;});
+$('#payTest').addEventListener('click',async()=>{const b=$('#payTest');b.disabled=true;psay('Menghubungi Midtrans...');
+  try{const j=await pcall('test',{});psay(j.message,j.ok?'ok':'err');}catch(err){psay(err.message,'err');}b.disabled=false;});
 
 /* orientasi tampilan kiosk: tersimpan di perangkat ini, dibaca halaman kiosk */
 const MODE_HINT={'':'Mengikuti bentuk layar: layar berdiri memakai tata letak potret, layar mendatar memakai lanskap.',landscape:'Selalu tata letak lanskap (1280 x 800), apa pun bentuk layarnya.',portrait:'Selalu tata letak potret (800 x 1280), apa pun bentuk layarnya.'};

@@ -64,6 +64,32 @@ td a{color:var(--navy);font-weight:600;text-decoration:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 26px;border-radius:999px;border:0;background:var(--moss);color:#fff;font:inherit;font-weight:700;box-shadow:0 4px 0 var(--moss-d);cursor:pointer;margin-top:18px}
 #pinMsg{color:var(--copper);font-size:13px;font-weight:500;margin-left:12px}
 [hidden]{display:none!important}
+.sect{margin-top:14px}
+.shead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.shead h2{margin:0}
+.range{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--sand)}
+.range button{height:34px;padding:0 14px;border:0;border-radius:999px;background:transparent;font:inherit;font-weight:600;font-size:13px;color:var(--navy);cursor:pointer}
+.range button.on{background:var(--navy);color:#fff}
+.dates{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+.dates input{height:36px;border:2px solid var(--line);border-radius:10px;padding:0 8px;font:inherit;color:var(--ink)}
+.sbtn{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:#fff;color:var(--navy);font:inherit;font-weight:600;font-size:13px;cursor:pointer}
+.skpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.skpis div{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.skpis small{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.skpis b{display:block;font-size:22px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.skpis span{font-size:11.5px;color:var(--mute)}
+.scols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px}
+.scols h3{font-size:13px;color:var(--navy);margin:0 0 8px}
+.hbar{display:grid;grid-template-columns:120px minmax(0,1fr) 36px;gap:8px;align-items:center;font-size:12.5px;margin-bottom:6px}
+.hbar i{display:block;height:12px;border-radius:6px;background:var(--moss)}
+.hbar b{text-align:right;font-variant-numeric:tabular-nums}
+.mlist{list-style:none;margin-top:14px}
+.mlist li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.mlist li span{color:var(--mute);font-size:12px;display:block}
+tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+.tag.test{background:#E9F6FC;color:var(--navy)}
+.copy{border:0;background:none;color:var(--navy);font:inherit;font-weight:600;font-size:12px;cursor:pointer;padding:0;text-decoration:underline}
+@media(max-width:860px){.skpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}header .ttl span{display:none}}
 </style>
 </head>
@@ -74,7 +100,7 @@ td a{color:var(--navy);font-weight:600;text-decoration:none}
   <span class="grow"></span>
   <span class="pill" id="pill" hidden><i></i><span id="pillTxt">Sistem berjalan</span></span>
   <a class="link" href="./">Halaman kiosk</a>
-  <a class="link" href="pengaturan.html">Pengaturan kamera</a>
+  <a class="link" href="pengaturan.html">Pengaturan</a>
 </header>
 <main>
   <section id="gate" class="card">
@@ -98,6 +124,24 @@ td a{color:var(--navy);font-weight:600;text-decoration:none}
       <div class="card"><h2>Status sistem</h2><ul class="sys" id="sys"></ul></div>
     </div>
     <div class="card"><h2>Pesanan terbaru</h2><div class="tblwrap" id="orders"></div></div>
+
+    <div class="card sect">
+      <div class="shead"><h2>Rekap penjualan</h2><span class="grow"></span>
+        <div class="range" id="range"><button data-r="today">Hari ini</button><button data-r="7" class="on">7 hari</button><button data-r="30">30 hari</button><button data-r="month">Bulan ini</button></div>
+        <div class="dates"><input type="date" id="dFrom" aria-label="Dari tanggal">–<input type="date" id="dTo" aria-label="Sampai tanggal"></div>
+        <button class="sbtn" id="csv">Unduh CSV</button>
+      </div>
+      <div class="skpis">
+        <div><small>Pendapatan tercatat</small><b id="sRev">Rp 0</b><span id="sRevSub"></span></div>
+        <div><small>Uang masuk (Midtrans production)</small><b id="sReal">Rp 0</b><span>sandbox dan simulasi tidak dihitung</span></div>
+        <div><small>Pesanan lunas</small><b id="sPaid">0</b><span id="sPaidSub"></span></div>
+        <div><small>Foto terjual</small><b id="sPhotos">0</b><span id="sPhotosSub"></span></div>
+      </div>
+      <div class="scols">
+        <div><h3>Per hari</h3><div class="tblwrap" id="sDays"></div></div>
+        <div><h3>Area terlaris</h3><div id="sAreas"></div><h3 style="margin-top:18px">Metode bayar</h3><ul class="mlist" id="sMethods"></ul></div>
+      </div>
+    </div>
   </section>
 </main>
 <script>
@@ -105,9 +149,10 @@ const $=s=>document.querySelector(s),rp=n=>'Rp '+Number(n).toLocaleString('id-ID
 const NAMES={danau:'Tepi Danau',saung:'Saung Senja',sarang:'Sarang Burung',api:'Api Malam',saungdanau:'Saung Danau',bunga:'Taman Bunga',sawah:'Kampung Sawah',arena:'Arena Seluncur',seluncur:'Seluncur Raksasa',airterjun:'Air Terjun',perahu:'Naik Perahu',malam:'Seluncur Malam'};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let PIN='';try{PIN=sessionStorage.getItem('wedb-pin')||'';}catch(e){}
-async function load(){const r=await fetch('api/admin/summary',{cache:'no-store',headers:{'X-Admin-Pin':PIN}});let j={};try{j=await r.json();}catch(e){}
-  if(!r.ok)throw Object.assign(new Error(j.error||(r.status===404?'Backend belum diperbarui.':'Server tidak menjawab ('+r.status+')')),{status:r.status});return j;}
+const load=async()=>(await admin('api/admin/summary')).json();
 
+const METHOD={midtrans:'Midtrans QRIS','midtrans-sandbox':'Midtrans sandbox',simulasi:'Simulasi','-':'-'};
+const payLine=p=>!p||p.mode!=='midtrans'?['warn','Pembayaran QRIS','Mode simulasi, belum menagih uang']:!p.ready?['err','Pembayaran QRIS','Midtrans dipilih tetapi server key kosong']:p.env==='sandbox'?['warn','Pembayaran QRIS','Midtrans sandbox: uji coba, tanpa uang sungguhan']:['ok','Pembayaran QRIS','Midtrans production aktif'];
 function render(d){const t=d.today,s=d.system,cam=s.camera;
   $('#kRev').textContent=rp(t.revenue);$('#kRevSub').textContent='total sejak awal '+rp(d.all_time.revenue);
   $('#kPaid').textContent=t.paid;$('#kPaidSub').textContent=t.paid?'rata-rata '+rp(Math.round(t.revenue/t.paid))+' per pesanan':'belum ada pesanan lunas';
@@ -121,16 +166,39 @@ function render(d){const t=d.today,s=d.system,cam=s.camera;
   const ai=s.ai,aiPct=ai.limit?Math.round(ai.used/ai.limit*100):0;
   const rows=[camLine,
     !ai.on?['err','AI penyatu foto','Kunci AI belum diisi']:[aiPct>=100?'err':aiPct>=80?'warn':'ok','AI penyatu foto',`${ai.used} dari ${ai.limit} foto hari ini (${aiPct}%)`],
-    ['warn','Pembayaran QRIS',s.payment==='dummy'?'Mode simulasi, belum menagih uang':'Aktif'],
+    payLine(s.payment),
     ['warn','Printer','Belum terhubung, layar cetak masih animasi'],
     ['ok','Softcopy','Tautan unduh aktif lewat QR dan kode pesanan']];
   $('#sys').innerHTML=rows.map(([c,n,m])=>`<li><i class="${c}"></i><div><b>${n}</b><span>${esc(m)}</span></div></li>`).join('');
   const bad=rows.filter(r=>r[0]==='err').length;$('#pill').hidden=false;$('#pill').className='pill'+(bad?' warn':'');$('#pillTxt').textContent=bad?bad+' bagian perlu dicek':'Sistem berjalan';
-  $('#orders').innerHTML=d.orders.length?`<table><thead><tr><th>Waktu</th><th>Kode</th><th>Area</th><th class="num">Total</th><th>Status</th><th>Softcopy</th></tr></thead><tbody>${d.orders.map(o=>{
+  $('#orders').innerHTML=d.orders.length?`<table><thead><tr><th>Waktu</th><th>Kode</th><th>Area</th><th class="num">Total</th><th>Status</th><th>Metode</th><th>Softcopy</th></tr></thead><tbody>${d.orders.map(o=>{
     const dt=new Date(o.created),same=o.created.slice(0,10)===d.date;
-    return `<tr><td>${same?'':dt.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+', '}${dt.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</td><td><code>${esc(o.code)}</code></td><td>${o.areas.map(a=>esc(NAMES[a]||a)).join(', ')}${o.frame?' + bingkai':''}</td><td class="num">${rp(o.total)}</td><td><span class="tag ${o.status==='paid'?'paid':'pending'}">${o.status==='paid'?'Lunas':'Menunggu'}</span></td><td>${o.status==='paid'?`<a href="hasil.html?o=${esc(o.code)}" target="_blank" rel="noopener">Buka</a>`:''}</td></tr>`;}).join('')}</tbody></table>`:'<p class="empty">Belum ada pesanan.</p>';}
+    return `<tr><td>${same?'':dt.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+', '}${dt.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</td><td><code>${esc(o.code)}</code></td><td>${o.areas.map(a=>esc(NAMES[a]||a)).join(', ')}${o.frame?' + bingkai':''}</td><td class="num">${rp(o.total)}</td><td><span class="tag ${o.status==='paid'?'paid':'pending'}">${o.status==='paid'?'Lunas':o.pay_state==='expire'?'Kedaluwarsa':'Menunggu'}</span></td><td>${o.status==='paid'?esc(METHOD[o.method]||o.method):o.qr_url?`<button class="copy" data-qr="${esc(o.qr_url)}">Salin URL QR</button>`:''}</td><td>${o.status==='paid'?`<a href="hasil.html?o=${esc(o.code)}" target="_blank" rel="noopener">Buka</a>`:''}</td></tr>`;}).join('')}</tbody></table>`:'<p class="empty">Belum ada pesanan.</p>';}
 
-async function start(){const d=await load();$('#gate').hidden=true;$('#app').hidden=false;render(d);setInterval(()=>load().then(render).catch(()=>{$('#pill').className='pill warn';$('#pillTxt').textContent='Server tidak menjawab';}),10000);}
+/* rekap penjualan: rentang tanggal bebas, maksimal satu tahun */
+const NAMEOF=a=>NAMES[a]||a,iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+async function admin(path){const r=await fetch(path,{cache:'no-store',headers:{'X-Admin-Pin':PIN}});if(!r.ok){let j={};try{j=await r.json();}catch(e){}throw new Error(j.error||'Server tidak menjawab ('+r.status+')');}return r;}
+function setRange(k){const t=new Date(),f=new Date(t);if(k==='7')f.setDate(t.getDate()-6);if(k==='30')f.setDate(t.getDate()-29);if(k==='month')f.setDate(1);
+  $('#dFrom').value=iso(f);$('#dTo').value=iso(t);document.querySelectorAll('#range button').forEach(b=>b.classList.toggle('on',b.dataset.r===k));loadSales();}
+const qs=()=>`from=${$('#dFrom').value}&to=${$('#dTo').value}`;
+async function loadSales(){try{renderSales(await (await admin('api/admin/sales?'+qs())).json());}catch(e){$('#sDays').innerHTML=`<p class="empty">${esc(e.message)}</p>`;}}
+function renderSales(d){const t=d.totals,days=d.days.slice().reverse(),pct=(a,b)=>b?Math.round(a/b*100)+'%':'-';
+  $('#sRev').textContent=rp(t.revenue);$('#sRevSub').textContent=t.paid?'rata-rata '+rp(Math.round(t.revenue/t.paid))+' per pesanan':'belum ada pesanan lunas';
+  $('#sReal').textContent=rp(t.real_revenue);$('#sPaid').textContent=t.paid;$('#sPaidSub').textContent=`dari ${t.orders} pesanan (${pct(t.paid,t.orders)} dibayar)`;
+  $('#sPhotos').textContent=t.photos;$('#sPhotosSub').textContent=t.frames+' dengan bingkai kayu';
+  $('#sDays').innerHTML=`<table><thead><tr><th>Tanggal</th><th class="num">Pesanan</th><th class="num">Lunas</th><th class="num">Dibayar</th><th class="num">Foto</th><th class="num">Pendapatan</th></tr></thead><tbody>${days.map(x=>`<tr><td>${new Date(x.date+'T00:00').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short'})}</td><td class="num">${x.orders}</td><td class="num">${x.paid}</td><td class="num">${pct(x.paid,x.orders)}</td><td class="num">${x.photos}</td><td class="num">${rp(x.revenue)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="num">${t.orders}</td><td class="num">${t.paid}</td><td class="num">${pct(t.paid,t.orders)}</td><td class="num">${t.photos}</td><td class="num">${rp(t.revenue)}</td></tr></tbody></table>`;
+  const max=Math.max(1,...d.areas.map(a=>a.photos));
+  $('#sAreas').innerHTML=d.areas.length?d.areas.slice(0,8).map(a=>`<div class="hbar"><span>${esc(NAMEOF(a.area))}</span><i style="width:${Math.max(4,a.photos/max*100)}%"></i><b>${a.photos}</b></div>`).join(''):'<p class="empty">Belum ada foto terjual.</p>';
+  const ms=Object.entries(d.methods);
+  $('#sMethods').innerHTML=ms.length?ms.map(([k,v])=>`<li><div>${esc(METHOD[k]||k)}<span>${v.paid} pesanan${k==='midtrans'?'':' · bukan uang sungguhan'}</span></div><b>${rp(v.revenue)}</b></li>`).join(''):'<li>Belum ada pembayaran.</li>';}
+$('#range').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setRange(b.dataset.r);});
+['dFrom','dTo'].forEach(id=>$('#'+id).addEventListener('change',()=>{document.querySelectorAll('#range button').forEach(b=>b.classList.remove('on'));loadSales();}));
+$('#csv').addEventListener('click',async()=>{try{const r=await admin('api/admin/sales.csv?'+qs()),u=URL.createObjectURL(await r.blob()),a=document.createElement('a');
+  a.href=u;a.download=`penjualan-${$('#dFrom').value}-${$('#dTo').value}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);}catch(e){alert(e.message);}});
+/* URL gambar QR sandbox, untuk ditempel di simulator QRIS Midtrans */
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-qr]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.qr);b.textContent='Tersalin';}catch(err){prompt('Salin URL QR ini:',b.dataset.qr);}});
+
+async function start(){const d=await load();$('#gate').hidden=true;$('#app').hidden=false;render(d);setRange('7');setInterval(()=>load().then(render).catch(()=>{$('#pill').className='pill warn';$('#pillTxt').textContent='Server tidak menjawab';}),10000);}
 $('#pinForm').addEventListener('submit',async e=>{e.preventDefault();PIN=$('#pin').value.trim();$('#pinMsg').textContent='';
   try{await start();try{sessionStorage.setItem('wedb-pin',PIN);}catch(e){}}catch(err){$('#pinMsg').textContent=err.message;}});
 if(PIN)start().catch(()=>{PIN='';});
