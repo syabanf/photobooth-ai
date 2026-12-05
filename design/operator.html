@@ -88,6 +88,7 @@ td a{color:var(--navy);font-weight:600;text-decoration:none}
 .mlist li span{color:var(--mute);font-size:12px;display:block}
 tr.tot td{font-weight:700;border-top:2px solid var(--line)}
 .tag.test{background:#E9F6FC;color:var(--navy)}
+.tag.refund{background:#F3EEF6;color:#6B3F86}
 .copy{border:0;background:none;color:var(--navy);font:inherit;font-weight:600;font-size:12px;cursor:pointer;padding:0;text-decoration:underline}
 @media(max-width:860px){.skpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}header .ttl span{display:none}}
@@ -151,6 +152,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 let PIN='';try{PIN=sessionStorage.getItem('wedb-pin')||'';}catch(e){}
 const load=async()=>(await admin('api/admin/summary')).json();
 
+const STATE={expire:'Kedaluwarsa',cancel:'Dibatalkan',deny:'Ditolak',failure:'Gagal',mismatch:'Nominal beda'};
+const tagOf=o=>o.status==='paid'?'<span class="tag paid">Lunas</span>':o.status==='refunded'?'<span class="tag refund">Direfund</span>':`<span class="tag pending">${STATE[o.pay_state]||'Menunggu'}</span>`;
 const METHOD={midtrans:'Midtrans QRIS','midtrans-sandbox':'Midtrans sandbox',simulasi:'Simulasi','-':'-'};
 const payLine=p=>!p||p.mode!=='midtrans'?['warn','Pembayaran QRIS','Mode simulasi, belum menagih uang']:!p.ready?['err','Pembayaran QRIS','Midtrans dipilih tetapi server key kosong']:p.env==='sandbox'?['warn','Pembayaran QRIS','Midtrans sandbox: uji coba, tanpa uang sungguhan']:['ok','Pembayaran QRIS','Midtrans production aktif'];
 function render(d){const t=d.today,s=d.system,cam=s.camera;
@@ -173,7 +176,7 @@ function render(d){const t=d.today,s=d.system,cam=s.camera;
   const bad=rows.filter(r=>r[0]==='err').length;$('#pill').hidden=false;$('#pill').className='pill'+(bad?' warn':'');$('#pillTxt').textContent=bad?bad+' bagian perlu dicek':'Sistem berjalan';
   $('#orders').innerHTML=d.orders.length?`<table><thead><tr><th>Waktu</th><th>Kode</th><th>Area</th><th class="num">Total</th><th>Status</th><th>Metode</th><th>Softcopy</th></tr></thead><tbody>${d.orders.map(o=>{
     const dt=new Date(o.created),same=o.created.slice(0,10)===d.date;
-    return `<tr><td>${same?'':dt.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+', '}${dt.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</td><td><code>${esc(o.code)}</code></td><td>${o.areas.map(a=>esc(NAMES[a]||a)).join(', ')}${o.frame?' + bingkai':''}</td><td class="num">${rp(o.total)}</td><td><span class="tag ${o.status==='paid'?'paid':'pending'}">${o.status==='paid'?'Lunas':o.pay_state==='expire'?'Kedaluwarsa':'Menunggu'}</span></td><td>${o.status==='paid'?esc(METHOD[o.method]||o.method):o.qr_url?`<button class="copy" data-qr="${esc(o.qr_url)}">Salin URL QR</button>`:''}</td><td>${o.status==='paid'?`<a href="hasil.html?o=${esc(o.code)}" target="_blank" rel="noopener">Buka</a>`:''}</td></tr>`;}).join('')}</tbody></table>`:'<p class="empty">Belum ada pesanan.</p>';}
+    return `<tr><td>${same?'':dt.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+', '}${dt.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</td><td><code>${esc(o.code)}</code></td><td>${o.areas.map(a=>esc(NAMES[a]||a)).join(', ')}${o.frame?' + bingkai':''}</td><td class="num">${rp(o.total)}</td><td>${tagOf(o)}</td><td>${o.status!=='pending'?esc(METHOD[o.method]||o.method):o.qr_url?`<button class="copy" data-qr="${esc(o.qr_url)}">Salin URL QR</button>`:''}</td><td>${o.status==='paid'?`<a href="hasil.html?o=${esc(o.code)}" target="_blank" rel="noopener">Buka</a>${o.method.startsWith('midtrans')?` · <button class="copy" data-refund="${esc(o.code)}">Refund</button>`:''}`:''}</td></tr>`;}).join('')}</tbody></table>`:'<p class="empty">Belum ada pesanan.</p>';}
 
 /* rekap penjualan: rentang tanggal bebas, maksimal satu tahun */
 const NAMEOF=a=>NAMES[a]||a,iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -196,6 +199,11 @@ $('#range').addEventListener('click',e=>{const b=e.target.closest('button');if(b
 $('#csv').addEventListener('click',async()=>{try{const r=await admin('api/admin/sales.csv?'+qs()),u=URL.createObjectURL(await r.blob()),a=document.createElement('a');
   a.href=u;a.download=`penjualan-${$('#dFrom').value}-${$('#dTo').value}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);}catch(e){alert(e.message);}});
 /* URL gambar QR sandbox, untuk ditempel di simulator QRIS Midtrans */
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-refund]');if(!b)return;const code=b.dataset.refund;
+  if(!confirm(`Refund penuh pesanan ${code}? Dana kembali ke e-wallet tamu dan tidak bisa dibatalkan.`))return;b.disabled=true;b.textContent='Memproses...';
+  try{const r=await fetch(`api/admin/orders/${code}/refund`,{method:'POST',cache:'no-store',headers:{'X-Admin-Pin':PIN,'Content-Type':'application/json'},body:'{}'});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Server tidak menjawab ('+r.status+')');render(await load());}
+  catch(err){alert(err.message);b.disabled=false;b.textContent='Refund';}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-qr]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.qr);b.textContent='Tersalin';}catch(err){prompt('Salin URL QR ini:',b.dataset.qr);}});
 
 async function start(){const d=await load();$('#gate').hidden=true;$('#app').hidden=false;render(d);setRange('7');setInterval(()=>load().then(render).catch(()=>{$('#pill').className='pill warn';$('#pillTxt').textContent='Server tidak menjawab';}),10000);}

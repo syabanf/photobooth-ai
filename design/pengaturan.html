@@ -45,6 +45,8 @@ input:focus,select:focus{outline:0;border-color:var(--moss)}
 .msg{font-size:14px;font-weight:500}
 .msg.err{color:var(--copper)}.msg.ok{color:var(--moss-d)}
 .hint{font-size:13px;color:var(--mute);margin-top:6px}
+.evs table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}.evs td,.evs th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.evs code{font-size:12px}.btn.sm{height:30px;padding:0 12px;font-size:13px;margin-left:8px;vertical-align:middle}
 .url{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 .stat{display:flex;gap:10px;align-items:flex-start;font-weight:600}
 .dot{flex:none;width:12px;height:12px;border-radius:50%;background:#B9C4CA;margin-top:5px}
@@ -154,7 +156,7 @@ ol li{margin-top:6px}
     </div>
 
     <h1 class="sect">Pembayaran</h1>
-    <p class="sub">Kiosk menagih lewat QRIS. Pakai Midtrans sandbox untuk uji coba tanpa uang sungguhan.</p>
+    <p class="sub">Kiosk menagih lewat QRIS. Pakai Midtrans sandbox untuk uji coba tanpa uang sungguhan. <b id="paySrc"></b></p>
     <div class="cols">
       <form class="card" id="payForm">
         <h2>Penyedia</h2>
@@ -182,7 +184,7 @@ ol li{margin-top:6px}
           <input id="notifyUrl" type="text" class="url" readonly>
           <p class="hint">Kiosk di jaringan lokal tetap jalan tanpa URL ini: kiosk menanyakan status ke Midtrans tiap 3 detik selama QR tampil.</p>
         </div>
-        <div class="acts"><button class="btn" id="paySave">Simpan</button><button type="button" class="btn ghost" id="payTest">Uji kunci</button><span class="msg" id="payMsg"></span></div>
+        <div class="acts"><button class="btn" id="paySave">Simpan</button><button type="button" class="btn ghost" id="payTest">Uji kunci</button><button type="button" class="btn ghost" id="payReset" hidden>Pakai bawaan .env</button><span class="msg" id="payMsg"></span></div>
       </form>
 
       <div class="card">
@@ -196,6 +198,11 @@ ol li{margin-top:6px}
         </ol>
         <a class="trylink" href="https://simulator.sandbox.midtrans.com/v2/qris/index" target="_blank" rel="noopener">Buka simulator QRIS sandbox</a>
       </div>
+    </div>
+    <div class="card">
+      <h2>Jejak Midtrans <button type="button" class="btn ghost sm" id="evLoad">Muat ulang</button></h2>
+      <p class="hint">50 catatan terakhir: tagihan dibuat, webhook masuk, status dari kiosk, batal, refund. Webhook yang tanda tangannya salah tidak dicatat, cek log service api.</p>
+      <div id="events" class="evs"></div>
     </div>
   </section>
 </main>
@@ -230,7 +237,7 @@ const say=(t,cls)=>{const m=$('#msg');m.textContent=t;m.className='msg '+(cls||'
 
 async function open(){const j=await call();$('#gate').hidden=true;$('#app').hidden=false;fill(j.settings);
   if(!j.agent_ready)say('CAMERA_TOKEN belum diisi di server, agen kamera belum bisa berjalan.','err');poll();setInterval(poll,3000);
-  pcall('settings').then(p=>pfill(p.settings)).catch(e=>psay(e.message,'err'));}
+  pcall('settings').then(p=>pfill(p.settings)).catch(e=>psay(e.message,'err'));evLoad();}
 $('#pinForm').addEventListener('submit',async e=>{e.preventDefault();PIN=$('#pin').value.trim();$('#pinMsg').textContent='';
   try{await open();try{sessionStorage.setItem('wedb-pin',PIN);}catch(e){}}catch(err){$('#pinMsg').textContent=err.message;}});
 $('#form').addEventListener('submit',async e=>{e.preventDefault();const b=$('#save');b.disabled=true;say('Menyimpan...');
@@ -243,6 +250,11 @@ const pcall=async(p,body)=>{const r=await fetch('api/payment/'+p,{method:body?'P
   headers:{'X-Admin-Pin':PIN,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   let j={};try{j=await r.json();}catch(e){}
   if(!r.ok)throw new Error(j.error||(r.status===404?'Backend belum diperbarui. Jalankan ulang service api.':'Server tidak menjawab ('+r.status+')'));return j;};
+const SRC={charge:'Tagihan',notify:'Webhook',status:'Cek status',cancel:'Batal',refund:'Refund'};
+async function evLoad(){try{const j=await pcall('events');$('#events').innerHTML=j.events.length?`<table><thead><tr><th>Waktu</th><th>Jenis</th><th>order_id</th><th>Status</th></tr></thead><tbody>${
+  j.events.map(e=>`<tr><td>${e.at.slice(5,16).replace('T',' ')}</td><td>${SRC[e.source]||e.source}</td><td><code>${(e.ref||'').replace(/[<>&]/g,'')}</code></td><td>${(e.state||'-').replace(/[<>&]/g,'')} <small>${(e.code||'').replace(/[<>&]/g,'')}</small></td></tr>`).join('')}</tbody></table>`:'<p class="hint">Belum ada catatan.</p>';}
+  catch(e){$('#events').innerHTML=`<p class="hint">${e.message}</p>`;}}
+$('#evLoad').addEventListener('click',evLoad);
 const psay=(t,cls)=>{const m=$('#payMsg');m.textContent=t;m.className='msg '+(cls||'');};
 const radio=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value;
 let PAYSET=null;
@@ -254,12 +266,15 @@ function pshow(){const mt=radio('pmode')==='midtrans',env=radio('penv')||'sandbo
 function pfill(s){PAYSET=s;document.querySelector(`input[name=pmode][value=${s.mode}]`).checked=true;
   document.querySelector(`input[name=penv][value=${s.env}]`).checked=true;
   $('#skey').value='';$('#ckey').value=s.client_key||'';$('#mid').value=s.merchant_id||'';$('#pexp').value=s.expiry;
-  $('#notifyUrl').value=location.origin+'/api/payment/notify';pshow();}
+  $('#notifyUrl').value=location.origin+'/api/payment/notify';$('#payReset').hidden=s.source!=='admin';
+  $('#paySrc').textContent=s.source==='admin'?'Memakai pengaturan yang disimpan di halaman ini.':'Memakai nilai bawaan dari .env.';pshow();}
 document.querySelectorAll('input[name=pmode],input[name=penv]').forEach(r=>r.addEventListener('change',pshow));
 $('#payForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#paySave');b.disabled=true;psay('Menyimpan...');
   try{const j=await pcall('settings',{mode:radio('pmode'),env:radio('penv'),server_key:$('#skey').value.trim(),client_key:$('#ckey').value.trim(),merchant_id:$('#mid').value.trim(),expiry:+$('#pexp').value});
     pfill(j.settings);psay(j.settings.mode==='midtrans'?'Tersimpan. Tekan Uji kunci untuk memastikan kunci diterima Midtrans.':'Tersimpan. Kiosk memakai pembayaran simulasi.','ok');}
   catch(err){psay(err.message,'err');}b.disabled=false;});
+$('#payReset').addEventListener('click',async()=>{if(!confirm('Hapus pengaturan yang disimpan di sini dan pakai nilai bawaan dari .env?'))return;
+  try{const j=await pcall('reset',{});pfill(j.settings);psay('Kembali ke nilai bawaan .env.','ok');}catch(err){psay(err.message,'err');}});
 $('#payTest').addEventListener('click',async()=>{const b=$('#payTest');b.disabled=true;psay('Menghubungi Midtrans...');
   try{const j=await pcall('test',{});psay(j.message,j.ok?'ok':'err');}catch(err){psay(err.message,'err');}b.disabled=false;});
 

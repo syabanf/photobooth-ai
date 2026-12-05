@@ -15,6 +15,10 @@ Pesanan:
   POST /api/payment/notify             webhook Midtrans (tanda tangan SHA512 diperiksa)
   GET  /api/payment/settings           (header X-Admin-Pin) mode, lingkungan, kunci server disamarkan
   POST /api/payment/settings           (header X-Admin-Pin) simpan
+  POST /api/orders/<kode>/cancel       batalkan QRIS yang belum dibayar (kiosk menutup layar QR)
+  POST /api/admin/orders/<kode>/refund (header X-Admin-Pin) refund penuh pesanan Midtrans yang lunas
+  GET  /api/payment/events             (header X-Admin-Pin) 50 catatan terakhir: tagihan, webhook, status, batal, refund
+  POST /api/payment/reset              (header X-Admin-Pin) hapus simpanan, kembali ke nilai .env
   POST /api/payment/test               (header X-Admin-Pin) uji kunci Midtrans
   GET  /api/admin/sales?from=&to=      (header X-Admin-Pin) rekap penjualan per hari, area, metode
   GET  /api/admin/sales.csv?from=&to=  (header X-Admin-Pin) daftar pesanan lunas sebagai CSV
@@ -169,8 +173,12 @@ def cap_prune(keep):
 # ---------- pembayaran ----------
 # mode "simulasi" = layar QRIS tiruan yang lunas sendiri; "midtrans" = QRIS asli lewat Midtrans Core API.
 # env "sandbox" = akun uji Midtrans (tidak ada uang sungguhan), "production" = menagih uang sungguhan.
-PAY_DEFAULT = {"mode": "midtrans" if PAYMENT_MODE == "midtrans" else "simulasi", "env": "sandbox",
-               "server_key": "", "client_key": "", "merchant_id": "", "expiry": 15}
+# Nilai bawaan dibaca dari .env (MIDTRANS_*). Simpanan di halaman pengaturan (data/payment.json) menimpanya.
+PAY_DEFAULT = {"mode": "midtrans" if PAYMENT_MODE == "midtrans" else "simulasi",
+               "env": "production" if os.environ.get("MIDTRANS_ENV", "").strip() == "production" else "sandbox",
+               "server_key": os.environ.get("MIDTRANS_SERVER_KEY", "").strip(),
+               "client_key": os.environ.get("MIDTRANS_CLIENT_KEY", "").strip(),
+               "merchant_id": os.environ.get("MIDTRANS_MERCHANT_ID", "").strip(), "expiry": 15}
 MIDTRANS_BASE = {"sandbox": "https://api.sandbox.midtrans.com", "production": "https://api.midtrans.com"}
 KEY_PREFIX = {"sandbox": "SB-Mid-", "production": "Mid-"}
 PAID_STATES = ("settlement", "capture")
@@ -201,7 +209,8 @@ def mask(key):
 
 def pay_public(cfg):
     """Pengaturan untuk browser admin: kunci server tidak pernah dikirim utuh."""
-    return dict(cfg, server_key=mask(cfg["server_key"]), has_server_key=bool(cfg["server_key"]))
+    return dict(cfg, server_key=mask(cfg["server_key"]), has_server_key=bool(cfg["server_key"]),
+                source="admin" if os.path.exists(PAY_FILE) else "env")
 
 
 def pay_validate(req, old):
@@ -233,7 +242,7 @@ def pay_validate(req, old):
     return cfg
 
 
-def midtrans(cfg, method, path, body=None):
+def midtrans(cfg, method, path, body=None, timeout=20):
     """Panggil Midtrans; kembalikan (kode HTTP, isi JSON). MIDTRANS_BASE_URL hanya untuk uji lokal."""
     base = os.environ.get("MIDTRANS_BASE_URL") or MIDTRANS_BASE[cfg["env"]]
     auth = base64.b64encode((cfg["server_key"] + ":").encode()).decode()
@@ -241,7 +250,7 @@ def midtrans(cfg, method, path, body=None):
                                  headers={"Authorization": "Basic " + auth, "Accept": "application/json",
                                           "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         try:
@@ -250,12 +259,56 @@ def midtrans(cfg, method, path, body=None):
             return e.code, {}
 
 
+def pay_log(ref, source, tx):
+    with db() as c:
+        c.execute("INSERT INTO pay_events (at, ref, source, state, code, body) VALUES (?,?,?,?,?,?)",
+                  (now(), ref, source, str(tx.get("transaction_status") or ""), str(tx.get("status_code") or ""),
+                   json.dumps({k: v for k, v in tx.items() if k != "signature_key"})[:2000]))
+        c.execute("DELETE FROM pay_events WHERE id <= (SELECT MAX(id) FROM pay_events) - 2000")
+
+
+def mt_status(cfg, ref, timeout=20):
+    """Status transaksi dari Midtrans, atau None bila gagal atau bukan transaksi ini."""
+    try:
+        st, j = midtrans(cfg, "GET", "/v2/%s/status" % urllib.parse.quote(ref), timeout=timeout)
+    except Exception as e:
+        print("midtrans status error", ref, repr(e), flush=True)
+        return None
+    return j if st < 300 and str(j.get("order_id")) == ref else None
+
+
+def mt_cancel(cfg, ref):
+    """Batalkan QRIS yang menunggu. Selain 200 (misalnya 412: baru saja dibayar), ambil status terbaru."""
+    try:
+        _, j = midtrans(cfg, "POST", "/v2/%s/cancel" % urllib.parse.quote(ref), timeout=10)
+        pay_log(ref, "cancel", j)
+    except Exception as e:
+        print("midtrans cancel error", repr(e), flush=True)
+        j = {}
+    if str(j.get("status_code")) != "200" or str(j.get("order_id")) != ref:
+        j = mt_status(cfg, ref, timeout=10)
+    return apply_status(ref, j) if j else None
+
+
+def status_json(row):
+    return {"code": row["code"], "status": row["status"], "pay_state": row["pay_state"], "total": row["total"]}
+
+
 def apply_status(ref, tx):
-    """Terapkan status transaksi Midtrans ke pesanan. Lunas hanya bila nominalnya sama dengan total pesanan."""
+    """Terapkan status transaksi Midtrans ke pesanan. Lunas hanya bila nominalnya sama dengan total pesanan.
+    Notifikasi bisa datang tidak berurutan, jadi status akhir (lunas, refund, batal, kedaluwarsa) tidak mundur ke pending."""
     state = str(tx.get("transaction_status", ""))
     with db() as c:
         row = c.execute("SELECT * FROM orders WHERE pay_ref=?", (ref,)).fetchone()
-        if not row or row["status"] == "paid":
+        if not row or row["status"] == "refunded":
+            return row
+        if row["status"] == "paid":
+            if state == "refund":
+                c.execute("UPDATE orders SET status='refunded', pay_state='refund' WHERE code=?", (row["code"],))
+            elif state == "partial_refund":
+                c.execute("UPDATE orders SET pay_state='partial_refund' WHERE code=?", (row["code"],))
+            return c.execute("SELECT * FROM orders WHERE code=?", (row["code"],)).fetchone()
+        if state == "pending" and row["pay_state"] not in (None, "", "pending"):
             return row
         if state in PAID_STATES and tx.get("fraud_status", "accept") != "deny":
             try:
@@ -363,6 +416,9 @@ with db() as _c:
         if _col not in _have:
             _c.execute("ALTER TABLE orders ADD COLUMN %s TEXT" % _col)
     _c.execute("CREATE INDEX IF NOT EXISTS orders_pay_ref ON orders(pay_ref)")
+    # jejak setiap pertukaran dengan Midtrans, untuk menelusuri webhook yang gagal atau datang tidak berurutan
+    _c.execute("CREATE TABLE IF NOT EXISTS pay_events (id INTEGER PRIMARY KEY, at TEXT NOT NULL, ref TEXT,"
+               " source TEXT NOT NULL, state TEXT, code TEXT, body TEXT)")
 
 
 def now():
@@ -490,6 +546,8 @@ R_ORDER = re.compile(r"^/api/orders/([A-Z2-9]{8})$")
 R_PAY = re.compile(r"^/api/orders/([A-Z2-9]{8})/pay$")
 R_CHARGE = re.compile(r"^/api/orders/([A-Z2-9]{8})/charge$")
 R_STATUS = re.compile(r"^/api/orders/([A-Z2-9]{8})/status$")
+R_CANCEL = re.compile(r"^/api/orders/([A-Z2-9]{8})/cancel$")
+R_REFUND = re.compile(r"^/api/admin/orders/([A-Z2-9]{8})/refund$")
 R_PHOTOS = re.compile(r"^/api/orders/([A-Z2-9]{8})/photos$")
 R_PHOTO = re.compile(r"^/api/orders/([A-Z2-9]{8})/photo/([a-z0-9]+)\.jpg$")
 R_CAP = re.compile(r"^/api/captures/(\d{13})\.jpg$")
@@ -601,6 +659,12 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, sales(frm, to))
         if path == "/api/payment/settings":
             return self.send(200, {"settings": pay_public(pay_load())}) if self.admin() else None
+        if path == "/api/payment/events":
+            if not self.admin():
+                return
+            with db() as c:
+                rows = c.execute("SELECT at, ref, source, state, code FROM pay_events ORDER BY id DESC LIMIT 50").fetchall()
+            return self.send(200, {"events": [dict(r) for r in rows]})
         m = R_STATUS.match(path)
         if m:
             return self.order_status(m.group(1))
@@ -681,11 +745,23 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {"error": str(e)})
             pay_save(cfg)
             return self.send(200, {"settings": pay_public(cfg)})
+        if path == "/api/payment/reset":
+            if not self.admin():
+                return
+            if os.path.exists(PAY_FILE):
+                os.remove(PAY_FILE)
+            return self.send(200, {"settings": pay_public(pay_load())})
         if path == "/api/payment/test":
             return self.pay_test() if self.admin() else None
         m = R_CHARGE.match(path)
         if m:
             return self.charge(m.group(1))
+        m = R_CANCEL.match(path)
+        if m:
+            return self.cancel(m.group(1))
+        m = R_REFUND.match(path)
+        if m:
+            return self.refund(m.group(1), req) if self.admin() else None
         if path == "/api/blend":
             return self.blend(req)
         if path == "/api/orders":
@@ -733,6 +809,8 @@ class H(BaseHTTPRequestHandler):
         cfg = pay_load()
         if cfg["mode"] != "midtrans":
             return self.send(200, {"provider": "simulasi", "total": row["total"]})
+        if row["pay_ref"] and row["pay_state"] == "pending" and row["pay_env"] == cfg["env"]:
+            mt_cancel(cfg, row["pay_ref"])  # QR lama tidak boleh tetap bisa dibayar
         ref = "%s-%d" % (code, time.time())
         body = {"payment_type": "qris", "transaction_details": {"order_id": ref, "gross_amount": row["total"]},
                 "custom_expiry": {"expiry_duration": cfg["expiry"], "unit": "minute"}}
@@ -744,6 +822,7 @@ class H(BaseHTTPRequestHandler):
         qr = j.get("qr_string")
         # URL gambar QR dari Midtrans: di sandbox, URL ini ditempel ke simulator QRIS untuk "membayar"
         qr_url = next((x.get("url") for x in j.get("actions") or [] if x.get("name") == "generate-qr-code"), "")
+        pay_log(ref, "charge", j)
         if st >= 300 or str(j.get("status_code")) != "201" or not qr:
             print("midtrans charge ditolak", st, json.dumps(j)[:400], flush=True)
             return self.send(502, {"error": "Midtrans menolak tagihan: %s" % (j.get("status_message") or st)})
@@ -761,14 +840,12 @@ class H(BaseHTTPRequestHandler):
             return self.send(404, {"error": "pesanan tidak ditemukan"})
         if row["status"] != "paid" and row["pay_ref"] and row["pay_state"] not in DEAD_STATES:
             cfg = pay_load()
-            if cfg["server_key"] and cfg["env"] == row["pay_env"]:
-                try:
-                    st, j = midtrans(cfg, "GET", "/v2/%s/status" % urllib.parse.quote(row["pay_ref"]))
-                    if st < 300 and str(j.get("order_id")) == row["pay_ref"]:
-                        row = apply_status(row["pay_ref"], j) or row
-                except Exception as e:
-                    print("midtrans status error", repr(e), flush=True)
-        self.send(200, {"code": code, "status": row["status"], "pay_state": row["pay_state"], "total": row["total"]})
+            j = cfg["server_key"] and cfg["env"] == row["pay_env"] and mt_status(cfg, row["pay_ref"])
+            if j:
+                if j.get("transaction_status") != row["pay_state"]:
+                    pay_log(row["pay_ref"], "status", j)
+                row = apply_status(row["pay_ref"], j) or row
+        self.send(200, status_json(row))
 
     def notify(self, req):
         """Webhook Midtrans. Tanda tangan = SHA512(order_id + status_code + gross_amount + server key)."""
@@ -777,9 +854,49 @@ class H(BaseHTTPRequestHandler):
         raw = ref + str(req.get("status_code", "")) + str(req.get("gross_amount", "")) + cfg["server_key"]
         sig = hashlib.sha512(raw.encode()).hexdigest()
         if not cfg["server_key"] or not hmac.compare_digest(sig, str(req.get("signature_key", ""))):
+            print("midtrans webhook tanda tangan salah", ref, flush=True)
             return self.send(401, {"error": "tanda tangan tidak sah"})
-        row = apply_status(ref, req)
-        self.send(200 if row else 404, {"ok": bool(row)})
+        pay_log(ref, "notify", req)
+        with db() as c:
+            known = c.execute("SELECT 1 FROM orders WHERE pay_ref=?", (ref,)).fetchone()
+        if not known:  # misalnya "Test notification" dari dashboard: jawab 200 supaya Midtrans tidak mengulang
+            return self.send(200, {"ok": False, "message": "order_id tidak dikenal"})
+        # sesuai saran Midtrans: pastikan lewat GET status. Midtrans menunggu 15 detik, jadi batas 8 detik;
+        # bila gagal, isi webhook yang tanda tangannya sah tetap dipakai.
+        row = apply_status(ref, mt_status(cfg, ref, timeout=8) or req)
+        self.send(200, {"ok": True, "status": row["status"], "pay_state": row["pay_state"]})
+
+    def cancel(self, code):
+        row = self.get_order(code)
+        if not row:
+            return self.send(404, {"error": "pesanan tidak ditemukan"})
+        cfg = pay_load()
+        if row["status"] != "paid" and row["pay_ref"] and row["pay_state"] == "pending" and cfg["env"] == row["pay_env"]:
+            row = mt_cancel(cfg, row["pay_ref"]) or row
+        self.send(200, status_json(row))
+
+    def refund(self, code, req):
+        """Refund penuh. refund_key tetap per pesanan, jadi mengulang permintaan yang sama tidak menarik dana dua kali."""
+        row = self.get_order(code)
+        if not row:
+            return self.send(404, {"error": "pesanan tidak ditemukan"})
+        if row["status"] != "paid" or row["pay_method"] != "midtrans":
+            return self.send(409, {"error": "hanya pesanan Midtrans yang lunas yang bisa direfund"})
+        cfg = pay_load()
+        if cfg["env"] != row["pay_env"] or not cfg["server_key"]:
+            return self.send(409, {"error": "pesanan dibayar di lingkungan %s, pengaturan sekarang %s" % (row["pay_env"], cfg["env"])})
+        body = {"refund_key": re.sub(r"[^A-Za-z0-9_-]", "", row["pay_ref"]) + "-refund", "amount": row["total"],
+                "reason": str(req.get("reason") or "refund operator")[:255]}
+        try:
+            st, j = midtrans(cfg, "POST", "/v2/%s/refund" % urllib.parse.quote(row["pay_ref"]), body)
+        except Exception as e:
+            print("midtrans refund error", repr(e), flush=True)
+            return self.send(502, {"error": "Midtrans tidak bisa dihubungi"})
+        pay_log(row["pay_ref"], "refund", j)
+        if str(j.get("status_code")) != "200":
+            return self.send(502, {"error": "Midtrans menolak refund: %s" % (j.get("status_message") or st)})
+        row = apply_status(row["pay_ref"], j)
+        self.send(200, order_json(row))
 
     def pay_test(self):
         """Uji kunci: tanya status order_id acak. Kunci sah dijawab 404 (transaksi tidak ada), kunci salah 401."""

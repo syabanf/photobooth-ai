@@ -59,13 +59,22 @@
 
 ## Pesanan dan pembayaran
 - Penyedia diatur di `/pengaturan.html`, bagian Pembayaran (PIN `ADMIN_PIN`):
-  - **Simulasi**: QR tiruan yang lunas sendiri setelah 7 detik. Tidak ada uang yang ditagih. Bawaan bila belum diatur.
+  - **Simulasi**: QR tiruan yang lunas sendiri setelah 7 detik. Tidak ada uang yang ditagih. Bawaan bila `.env` tidak memilih Midtrans.
   - **Midtrans QRIS**: tagihan QRIS lewat Midtrans Core API (`/v2/charge`, `payment_type=qris`). Pilih Sandbox untuk uji coba tanpa uang sungguhan, Production untuk menagih sungguhan.
-- Server key Midtrans tersimpan di `data/payment.json` (mode 600) dan tidak pernah dikirim utuh ke browser. Server key sandbox harus diawali `SB-Mid-server-`, production `Mid-server-`. Tombol "Uji kunci" memastikan Midtrans menerima kuncinya.
+- Nilai bawaan datang dari `.env`: `PAYMENT_MODE=midtrans` plus `MIDTRANS_ENV`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_MERCHANT_ID`. Tombol Simpan di halaman pengaturan menimpanya lewat `data/payment.json` (mode 600). Tombol "Pakai bawaan .env" menghapus file itu dan kembali ke nilai `.env`.
+- Server key tidak pernah dikirim utuh ke browser. Server key sandbox harus diawali `SB-Mid-server-`, production `Mid-server-`. Tombol "Uji kunci" memastikan Midtrans menerima kuncinya.
 - Kiosk menanyakan `GET /api/orders/<kode>/status` tiap 3 detik selama QR tampil, dan server meneruskan pertanyaan itu ke Midtrans. Jadi kiosk di jaringan lokal tetap jalan tanpa webhook. Untuk server publik, isi Notification URL di dashboard Midtrans dengan `https://<domain>/api/payment/notify`; tanda tangan SHA512 diperiksa.
 - Pesanan baru lunas bila nominal dari Midtrans sama dengan total pesanan di server.
 - Uji sandbox: QR sandbox tidak bisa dibayar aplikasi asli. Di Dasbor operator, tekan "Salin URL QR" pada pesanan yang menunggu, tempel di simulator QRIS sandbox Midtrans (`simulator.sandbox.midtrans.com/v2/qris/index`), lalu bayar.
-- Endpoint: `POST /api/orders`, `GET /api/orders/<kode>`, `POST /api/orders/<kode>/charge`, `GET /api/orders/<kode>/status`, `POST /api/orders/<kode>/pay` (hanya simulasi), `POST /api/payment/notify`, `POST /api/orders/<kode>/photos`, `GET /api/orders/<kode>/photo/<area>.jpg`.
+- Webhook `POST /api/payment/notify`:
+  - Isi Payment Notification URL di dashboard Midtrans (Settings > Configuration) dengan `https://<domain>/api/payment/notify`. Midtrans tidak bisa menjangkau localhost atau LAN, dan tidak mengulang kiriman yang dijawab 301, jadi pakai alamat `https://` langsung.
+  - Server memeriksa tanda tangan SHA512, lalu memastikan status lewat `GET /v2/<order_id>/status` (batas 8 detik; bila gagal, isi webhook yang sah dipakai). Tanda tangan salah dijawab 401.
+  - order_id yang tidak dikenal (misalnya "Test notification" dari dashboard) dijawab 200 supaya Midtrans tidak mengulang.
+  - Notifikasi bisa datang tidak berurutan. Status akhir (lunas, refund, batal, kedaluwarsa, nominal beda) tidak mundur ke pending.
+- Batal: kiosk memanggil `POST /api/orders/<kode>/cancel` saat tamu menutup QR atau waktunya habis, dan server membatalkan tagihan di Midtrans. Bila Midtrans menjawab sudah dibayar, kiosk lanjut ke layar lunas. Menekan Bayar lagi juga membatalkan QR lama dulu.
+- Refund: tombol Refund di Dasbor operator (`POST /api/admin/orders/<kode>/refund`, PIN) meminta refund penuh. `refund_key` tetap per pesanan, jadi menekan dua kali tidak menarik dana dua kali. Pesanan berstatus `refunded` dan keluar dari rekap. Refund QRIS hanya untuk transaksi lunas: GoPay on-us 45 hari, off-us 7 hari. Di sandbox Midtrans sering menolak dengan 414 (saldo merchant kurang).
+- Jejak: setiap tagihan, webhook, perubahan status, batal, dan refund tercatat di tabel `pay_events` (2000 terakhir, tanpa signature). Kartu "Jejak Midtrans" di `/pengaturan.html` menampilkan 50 terakhir (`GET /api/payment/events`, PIN).
+- Endpoint: `POST /api/orders`, `GET /api/orders/<kode>`, `POST /api/orders/<kode>/charge`, `GET /api/orders/<kode>/status`, `POST /api/orders/<kode>/cancel`, `POST /api/orders/<kode>/pay` (hanya simulasi), `POST /api/payment/notify`, `POST /api/orders/<kode>/photos`, `GET /api/orders/<kode>/photo/<area>.jpg`.
 
 ## Rekap penjualan
 - Dasbor operator (`/operator.html`) punya bagian "Rekap penjualan": rentang Hari ini, 7 hari, 30 hari, Bulan ini, atau tanggal bebas (maksimal satu tahun).

@@ -1015,14 +1015,16 @@ async function zoom(id){lbArea=id;const a=areaOf(id),c=S.cap;$('#lbCap').textCon
   $('#lbImg').src=AI.done.get(c.id+'|'+id)||await compose(c,a);}
 $('#addFrame').onchange=rBayar;
 $('#spotYes').onclick=()=>pickCap(capOf(spotId));
-/* pembayaran QRIS (SIMULASI): pesanan dibuat di server, layar QRIS tampil, lalu pesanan ditandai lunas sendiri
-   setelah beberapa detik. Tidak ada uang yang ditagih; QR-nya bukan QR pembayaran. Mengetuk QR mempercepat konfirmasi. */
 /* pembayaran: server memilih penyedianya (lihat /pengaturan.html).
    Midtrans: QR dari qr_string Midtrans, kiosk menanyakan status tiap 3 detik sampai lunas atau kedaluwarsa.
    Simulasi: QR tiruan yang lunas sendiri setelah 7 detik; mengetuk QR mempercepat. Tanpa server: simulasi tanpa softcopy. */
-let payT=null,payTick=null;
+let payT=null,payTick=null,payGw=null;
 const payStop=()=>{clearTimeout(payT);clearInterval(payTick);$('#qris').classList.remove('on');};
-async function payDone(o,viaGateway){payStop();
+/* QR Midtrans ditutup atau habis waktunya: batalkan tagihan supaya tidak bisa dibayar setelah tamu pergi.
+   Bila Midtrans menjawab sudah lunas (dibayar tepat sebelum ditutup), lanjut ke layar lunas. */
+async function payAbort(){const o=payGw;payGw=null;payStop();if(!o)return;
+  try{const st=await (await fetch(`api/orders/${o.code}/cancel`,{method:'POST',cache:'no-store'})).json();if(st.status==='paid')payDone(o,true);}catch(e){}}
+async function payDone(o,viaGateway){payGw=null;payStop();
   try{S.order=!o?null:viaGateway?await (await fetch('api/orders/'+o.code,{cache:'no-store'})).json():await api(`orders/${o.code}/pay`,{method:'dummy'});}catch(e){S.order=null;}
   if(!$('#bayar').classList.contains('active'))return;
   $('#paidCode').innerHTML=S.order?ic('receipt')+' '+S.order.code:'Tanpa softcopy (server tidak menjawab)';$('#paid').classList.add('on');
@@ -1036,16 +1038,16 @@ $('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;let o=null,c
   const meta=()=>{$('#qMeta').textContent=(o?'Pesanan '+o.code+' · ':'')+'berlaku '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');};
   $('#qris').classList.add('on');
   if(o&&!ch){$('#qrPay').innerHTML='';$('#qWait').textContent='Tagihan gagal dibuat. Coba lagi.';$('#qMeta').textContent=err;return;} // Midtrans menolak: jangan pura-pura lunas
-  meta();payTick=setInterval(()=>{sec--;meta();if(sec<=0){payStop();}},1000);
-  if(gw){qrReal($('#qrPay'),ch.qr_string);
+  meta();payTick=setInterval(()=>{sec--;meta();if(sec<=0){payAbort();}},1000);
+  if(gw){payGw=o;qrReal($('#qrPay'),ch.qr_string);
     payT=setInterval(async()=>{try{const st=await (await fetch(`api/orders/${o.code}/status`,{cache:'no-store'})).json();
       if(st.status==='paid'){$('#qWait').textContent='Terdeteksi...';clearInterval(payT);setTimeout(()=>payDone(o,true),800);}
-      else if(['expire','cancel','deny','failure'].includes(st.pay_state)){payStop();}}catch(e){}},3000);
+      else if(['expire','cancel','deny','failure'].includes(st.pay_state)){payGw=null;payStop();}}catch(e){}},3000);
     return;}
   qrReal($('#qrPay'),'WE-DUSUN-BAMBU|SIMULASI|'+(o?o.code:'-')+'|'+tot);
   payT=setTimeout(()=>{$('#qWait').textContent='Terdeteksi...';payT=setTimeout(()=>payDone(o),1200);},7000);
   $('#qrPay').onclick=()=>{clearTimeout(payT);payDone(o);};};
-$('#qCancel').onclick=payStop;
+$('#qCancel').onclick=payAbort;
 $('#codeGo').onclick=async()=>{const code=$('#codeIn').value.trim().toUpperCase(),er=$('#codeErr');er.textContent='';
   try{const r=await fetch('api/orders/'+encodeURIComponent(code));if(!r.ok)throw 0;location.href='hasil.html?o='+code;}catch(e){er.textContent='Kode tidak ditemukan.';}};
 
