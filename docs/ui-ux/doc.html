@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>WE Photobooth Dusun Bambu: Dokumen UI/UX</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+@page{size:A4 landscape;margin:0}
+:root{--navy:#194E76;--moss:#5A975E;--sun:#F3D03E;--orange:#F18B33;--pink:#F38786;--peach:#F6BC93;--sky:#73CDEE;--ink:#414042;--mute:#77787A;--sand:#E9F6FC;--line:#DCE8EE}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Poppins,system-ui,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:297mm;height:210mm;padding:14mm 16mm 12mm;position:relative;page-break-after:always;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.page:last-child{page-break-after:auto}
+.page::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3mm;background:linear-gradient(90deg,var(--pink) 0 20%,var(--peach) 20% 40%,var(--sun) 40% 60%,var(--moss) 60% 80%,var(--sky) 80%)}
+.foot{position:absolute;left:16mm;right:16mm;bottom:6mm;display:flex;justify-content:space-between;font-size:7.5pt;color:var(--mute)}
+.kick{font-size:8pt;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--moss)}
+h1{font-size:30pt;line-height:1.1;color:var(--navy);font-weight:700}
+h2{font-size:19pt;color:var(--navy);font-weight:700;line-height:1.2}
+h3{font-size:11pt;color:var(--navy);font-weight:600;margin-bottom:1.5mm}
+p,li{font-size:9.5pt;line-height:1.55}
+ul,ol{padding-left:4.5mm}
+li{margin-bottom:1.2mm}
+code{font-size:8.5pt;background:var(--sand);padding:.2mm 1.2mm;border-radius:1mm}
+.head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6mm}
+.head .num{font-size:9pt;color:var(--mute)}
+.cover{background:var(--sand);justify-content:center}
+.cover .logo{height:24mm;width:auto;align-self:flex-start;margin-bottom:12mm}
+.cover h1{font-size:40pt;max-width:180mm}
+.cover .sub{font-size:13pt;color:var(--mute);margin-top:4mm;max-width:170mm}
+.cover .meta{margin-top:14mm;font-size:9.5pt;display:grid;grid-template-columns:32mm 1fr;row-gap:1.5mm;max-width:160mm}
+.cover .meta b{font-weight:600;color:var(--navy)}
+.cover .mounty{position:absolute;right:14mm;bottom:10mm;height:80mm}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:5mm;margin:2mm 0 8mm}
+.step{border-radius:4mm;background:var(--sand);padding:5mm;position:relative}
+.step .n{width:9mm;height:9mm;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;display:grid;place-items:center;font-size:10pt;margin-bottom:3mm}
+.step:nth-child(1) .n{background:var(--orange)}.step:nth-child(2) .n{background:var(--moss)}.step:nth-child(3) .n{background:var(--sun);color:var(--ink)}
+.step p{font-size:8.8pt}
+.step:not(:last-child)::after{content:"→";position:absolute;right:-4.6mm;top:50%;transform:translateY(-50%);font-size:12pt;color:var(--mute)}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8mm}
+.card{border:0.3mm solid var(--line);border-radius:4mm;padding:5mm}
+.shot{display:grid;grid-template-columns:1fr 66mm;gap:8mm;flex:1;min-height:0}
+.shot .img{display:flex;align-items:flex-start;justify-content:center;min-height:0}
+.shot img{max-width:100%;max-height:150mm;border-radius:3mm;box-shadow:0 1mm 4mm rgba(25,78,118,.18);border:0.3mm solid var(--line)}
+.notes h3{margin-top:3mm}
+.notes h3:first-child{margin-top:0}
+.tag{display:inline-block;font-size:7.5pt;font-weight:600;padding:.6mm 2.4mm;border-radius:10mm;background:var(--sand);color:var(--navy);margin-bottom:3mm}
+.tag.warn{background:#FDEBD9;color:#A4520D}
+.gal{display:flex;gap:6mm;justify-content:center;align-items:flex-start;min-height:0}
+.gal figure{display:flex;flex-direction:column;align-items:center;gap:2mm;min-width:0}
+.gal img{border-radius:3mm;box-shadow:0 1mm 4mm rgba(25,78,118,.18);border:0.3mm solid var(--line);max-height:138mm;max-width:100%}
+.gal figcaption{font-size:8.5pt;font-weight:600;color:var(--navy);text-align:center}
+.gal figcaption span{display:block;font-weight:400;color:var(--mute);font-size:7.8pt}
+.below{margin-top:4mm}
+table{border-collapse:collapse;width:100%;font-size:8.8pt}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:7.5pt;letter-spacing:.1em;text-transform:uppercase;padding:2mm 3mm;border-bottom:0.4mm solid var(--line)}
+td{padding:2mm 3mm;border-bottom:0.3mm solid var(--line);vertical-align:top}
+td:first-child{font-weight:600;color:var(--navy);white-space:nowrap}
+.sw{display:flex;gap:3mm;flex-wrap:wrap;margin-top:2mm}
+.sw div{width:24mm;font-size:7.5pt;color:var(--mute)}
+.sw i{display:block;height:11mm;border-radius:2mm;margin-bottom:1mm}
+</style>
+</head>
+<body>
+
+<section class="page cover">
+  <img class="logo" src="../../design/img/brand/logo-tag.png" alt="WE Family Playground">
+  <div class="kick">Dokumen UI/UX</div>
+  <h1>WE Photobooth Dusun Bambu</h1>
+  <p class="sub">Alur bayar dulu untuk satu booth: QRIS Midtrans, cari foto, pilih satu latar, cetak.</p>
+  <div class="meta">
+    <b>Versi</b><span>Branch main, 7 Desember 2026</span>
+    <b>Layar</b><span>Kiosk lanskap 1280×800, kiosk potret 800×1280, ponsel 430 px</span>
+    <b>Halaman</b><span>/ (kiosk), /hasil.html, /pengaturan.html, /operator.html</span>
+    <b>Pembayaran</b><span>QRIS Midtrans, lingkungan sandbox (uji coba tanpa uang sungguhan)</span>
+    <b>Catatan</b><span>Foto orang di dokumen ini memakai foto contoh. QR di screenshot bukan tagihan sungguhan.</span>
+  </div>
+  <img class="mounty" src="../../design/img/brand/mounty.png" alt="">
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Ringkasan</div><h2>Bayar dulu, lalu cari foto</h2></div><div class="num">2</div></div>
+  <div class="flow">
+    <div class="step"><div class="n">1</div><h3>Bayar</h3><p>Tamu menekan "Bayar Rp 25.000" di halaman depan. Kiosk membuat tagihan QRIS Midtrans dan menunggu pelunasan.</p></div>
+    <div class="step"><div class="n">2</div><h3>Foto</h3><p>Setelah lunas, tombol berubah menjadi "Ini kami!". Tamu mencari fotonya di dinding foto antrean.</p></div>
+    <div class="step"><div class="n">3</div><h3>Area</h3><p>Orang di foto ditempel ke latar Dusun Bambu. Tamu memilih satu latar.</p></div>
+    <div class="step"><div class="n">4</div><h3>Cetak</h3><p>Foto 4R dicetak, softcopy lewat QR dan kode 8 karakter. Kiosk kembali meminta bayar setelah 60 detik.</p></div>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <h3>Aturan pesanan</h3>
+      <ul>
+        <li>Satu pesanan = satu foto 4R + softcopy, Rp 25.000.</li>
+        <li>Tanpa bingkai kayu dan tanpa tambahan latar.</li>
+        <li>Pesanan dibuat tanpa area. Area tercatat saat foto final diunggah.</li>
+        <li>Satu booth: satu kiosk dan satu kamera antrean.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Aturan pengalaman</h3>
+      <ul>
+        <li>Sesi yang sudah lunas tetap hidup sampai fotonya dicetak, termasuk saat waktu diam habis.</li>
+        <li>Batas diam 8 menit di layar selain halaman depan. "Masih di sini?" muncul di 20 detik terakhir.</li>
+        <li>Menutup QR atau waktu QR habis membatalkan tagihan di Midtrans.</li>
+        <li>Penanda langkah Bayar, Foto, Area, Cetak di atas layar.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Tampilan dasar</h3>
+      <p>Font Poppins. Warna dari panduan "WE Mascot Character":</p>
+      <div class="sw">
+        <div><i style="background:#194E76"></i>Navy #194E76</div>
+        <div><i style="background:#5A975E"></i>Moss #5A975E</div>
+        <div><i style="background:#F3D03E"></i>Sun #F3D03E</div>
+        <div><i style="background:#F18B33"></i>Orange #F18B33</div>
+        <div><i style="background:#E9F6FC;border:0.3mm solid #DCE8EE"></i>Sand #E9F6FC</div>
+        <div><i style="background:linear-gradient(90deg,#F38786,#F6BC93,#F3D03E,#5A975E,#73CDEE)"></i>Garis pelangi</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>7 Desember 2026</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Halaman depan · Kiosk lanskap</div><h2>Halaman depan: minta bayar dulu</h2></div><div class="num">3</div></div>
+  <div class="shot"><div class="img"><img src="shots/l-depan.jpg"></div>
+    <div class="notes">
+      <span class="tag">Belum bayar</span>
+      <h3>Isi layar</h3>
+      <ul><li>Kiri: foto sorotan antrean yang berganti tiap 3,5 detik.</li><li>Kanan: dinding foto yang bisa digeser, mode Baris atau Bebas.</li><li>Tombol utama "Bayar" dengan harga di bawahnya.</li></ul>
+      <h3>Interaksi</h3>
+      <ul><li>"Bayar" membuka layar bayar.</li><li>Tamu tetap bisa menggeser dinding dan mengetuk foto sebelum membayar.</li><li>"Ambil hasil foto" membuka layar kode untuk tamu yang sudah punya pesanan.</li></ul>
+    </div></div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Langkah 1 · Kiosk lanskap</div><h2>Bayar: ringkasan satu foto</h2></div><div class="num">4</div></div>
+  <div class="shot"><div class="img"><img src="shots/l-bayar.jpg"></div>
+    <div class="notes">
+      <span class="tag">Sebelum memilih foto</span>
+      <h3>Isi layar</h3>
+      <ul><li>Contoh tiga latar Dusun Bambu sebagai gambaran hasil.</li><li>Ringkasan: 1 latar pilihan, 1 foto + softcopy, total Rp 25.000.</li><li>Kolom WhatsApp atau email untuk softcopy, boleh kosong.</li></ul>
+      <h3>Interaksi</h3>
+      <ul><li>"Bayar" membuat pesanan di server dan tagihan QRIS di Midtrans.</li><li>Tombol kembali ke halaman depan tanpa membuat pesanan.</li></ul>
+    </div></div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/#bayar</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Langkah 1 · Kiosk lanskap</div><h2>QRIS Midtrans dan konfirmasi lunas</h2></div><div class="num">5</div></div>
+  <div class="gal">
+    <figure style="width:48%"><img src="shots/l-qris.jpg"><figcaption>Menunggu pembayaran<span>QR dari Midtrans, total, kode pesanan, berlaku 15 menit, label Sandbox</span></figcaption></figure>
+    <figure style="width:48%"><img src="shots/l-lunas.jpg"><figcaption>Lunas<span>Kode pesanan, lalu kiosk pindah ke cari foto setelah 3,5 detik</span></figcaption></figure>
+  </div>
+  <p class="below">Kiosk menanyakan status pesanan tiap 3 detik, dan server meneruskannya ke Midtrans, jadi kiosk di jaringan lokal tidak butuh webhook. "Batal" dan waktu habis membatalkan tagihan di Midtrans supaya QR tidak bisa dibayar setelah tamu pergi. <span class="tag warn">Sandbox</span> QR sandbox dibayar lewat simulator Midtrans, lihat lampiran.</p>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/#bayar</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Langkah 2 · Kiosk lanskap</div><h2>Foto: "Ini kami!" setelah lunas</h2></div><div class="num">6</div></div>
+  <div class="shot"><div class="img"><img src="shots/l-cari.jpg"></div>
+    <div class="notes">
+      <span class="tag">Sudah lunas</span>
+      <h3>Perubahan</h3>
+      <ul><li>Tombol utama berubah dari "Bayar" menjadi "Ini kami!".</li><li>Bila tamu kembali dari layar area, status lunas tetap ada.</li></ul>
+      <h3>Interaksi</h3>
+      <ul><li>Ketuk foto di dinding untuk menyorotnya selama 90 detik.</li><li>Panah kiri dan kanan berpindah foto.</li><li>"Ini kami!" memisahkan orang dari latar dan membuka pilihan latar.</li></ul>
+    </div></div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Langkah 3 · Kiosk lanskap</div><h2>Area: pilih satu latar</h2></div><div class="num">7</div></div>
+  <div class="shot"><div class="img"><img src="shots/l-area.jpg"></div>
+    <div class="notes">
+      <span class="tag">Satu latar</span>
+      <h3>Isi layar</h3>
+      <ul><li>Pratinjau besar dengan watermark logo WE dan Mounty, tanpa tanda "Preview" karena sudah lunas.</li><li>Daftar latar. Latar yang diketuk langsung terpilih.</li><li>"Lunas · 1 foto" dan kode pesanan di atas tombol Cetak.</li></ul>
+      <h3>Perilaku</h3>
+      <ul><li>Selama AI menyatukan foto, pratinjau ditutup animasi "Sebentar ya".</li><li>Tidak ada tombol tambah latar dan tidak ada harga di layar ini.</li></ul>
+    </div></div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/#area</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Langkah 4 · Kiosk lanskap</div><h2>Cetak: progres, softcopy, dan selesai</h2></div><div class="num">8</div></div>
+  <div class="gal">
+    <figure style="width:48%"><img src="shots/l-cetak.jpg"><figcaption>Sedang mencetak<span>Bilah progres, QR softcopy, kode pesanan</span></figcaption></figure>
+    <figure style="width:48%"><img src="shots/l-selesai.jpg"><figcaption>Selesai<span>"Ambil di laci bawah", hitung mundur 60 detik ke halaman depan</span></figcaption></figure>
+  </div>
+  <p class="below">Saat foto final siap, kiosk mengunggahnya ke pesanan dan server mencatat latarnya. QR softcopy mengarah ke <code>/hasil.html?o=&lt;kode&gt;</code>. "Bagikan" membuka lembar berbagi perangkat. <span class="tag warn">Printer belum terhubung</span> progres cetak masih animasi.</p>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/#cetak</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Layar pendukung · Kiosk lanskap</div><h2>Pratinjau besar dan ambil hasil foto</h2></div><div class="num">9</div></div>
+  <div class="gal">
+    <figure style="width:48%"><img src="shots/l-zoom.jpg"><figcaption>Pratinjau foto<span>Dari layar Cetak: ketuk foto untuk memperbesar dan membagikannya</span></figcaption></figure>
+    <figure style="width:48%"><img src="shots/l-scan.jpg"><figcaption>Ambil hasil foto<span>Dari halaman depan: pindai QR struk atau ketik kode 8 karakter</span></figcaption></figure>
+  </div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/#cetak · /#scan</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Kiosk berdiri · 800×1280</div><h2>Potret: bayar dulu</h2></div><div class="num">10</div></div>
+  <div class="gal">
+    <figure style="width:23%"><img src="shots/p-depan.jpg"><figcaption>Halaman depan</figcaption></figure>
+    <figure style="width:23%"><img src="shots/p-bayar.jpg"><figcaption>Bayar</figcaption></figure>
+    <figure style="width:23%"><img src="shots/p-qris.jpg"><figcaption>QRIS</figcaption></figure>
+    <figure style="width:23%"><img src="shots/p-lunas.jpg"><figcaption>Lunas</figcaption></figure>
+  </div>
+  <p class="below">Tata letak potret aktif sendiri bila layar lebih tinggi daripada lebar, atau dipaksa dengan <code>?mode=portrait</code> dan pilihan "Tampilan kiosk" di halaman pengaturan.</p>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/?mode=portrait</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Kiosk berdiri · 800×1280</div><h2>Potret: foto, latar, cetak</h2></div><div class="num">11</div></div>
+  <div class="gal">
+    <figure style="width:23%"><img src="shots/p-cari.jpg"><figcaption>Foto</figcaption></figure>
+    <figure style="width:23%"><img src="shots/p-area.jpg"><figcaption>Area</figcaption></figure>
+    <figure style="width:23%"><img src="shots/p-cetak.jpg"><figcaption>Cetak</figcaption></figure>
+    <figure style="width:23%"><img src="shots/p-scan.jpg"><figcaption>Ambil hasil foto</figcaption></figure>
+  </div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/?mode=portrait</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Ponsel · lebar 430 px</div><h2>Tampilan ponsel dan softcopy tamu</h2></div><div class="num">12</div></div>
+  <div class="gal">
+    <figure style="width:13%"><img src="shots/m-depan.jpg"><figcaption>Depan</figcaption></figure>
+    <figure style="width:13%"><img src="shots/m-bayar.jpg"><figcaption>Bayar</figcaption></figure>
+    <figure style="width:13%"><img src="shots/m-qris.jpg"><figcaption>QRIS</figcaption></figure>
+    <figure style="width:13%"><img src="shots/m-cari.jpg"><figcaption>Foto</figcaption></figure>
+    <figure style="width:13%"><img src="shots/m-area.jpg"><figcaption>Area</figcaption></figure>
+    <figure style="width:13%"><img src="shots/m-cetak.jpg"><figcaption>Cetak</figcaption></figure>
+    <figure style="width:13%"><img src="shots/hasil.jpg"><figcaption>Softcopy<span>/hasil.html</span></figcaption></figure>
+  </div>
+  <p class="below">Tata letak ponsel aktif bila lebar layar di bawah 600 px dan posisinya tegak. Halaman softcopy menampilkan foto dengan tombol Bagikan dan Unduh.</p>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/ · /hasil.html</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Petugas</div><h2>Pengaturan: kamera antrean</h2></div><div class="num">13</div></div>
+  <div class="shot"><div class="img"><img src="shots/pengaturan-kamera.jpg"></div>
+    <div class="notes">
+      <span class="tag">PIN admin</span>
+      <h3>Isi layar</h3>
+      <ul><li>Sumber kamera: RTSP atau webcam kiosk.</li><li>Formulir RTSP dengan pilihan merek yang mengisi jalur stream. Alamat lengkap bisa ditempel.</li><li>Status kamera dan gambar terbaru, diperbarui tiap 3 detik.</li><li>Tampilan kiosk: otomatis, lanskap, atau potret.</li></ul>
+      <h3>Catatan</h3>
+      <ul><li>Kata sandi kamera tampil apa adanya, dijaga PIN. Screenshot ini memakai kata sandi contoh.</li></ul>
+    </div></div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/pengaturan.html</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Petugas</div><h2>Pengaturan: pembayaran Midtrans</h2></div><div class="num">14</div></div>
+  <div class="shot"><div class="img"><img src="shots/pengaturan-bayar.jpg"></div>
+    <div class="notes">
+      <span class="tag">PIN admin</span>
+      <h3>Isi layar</h3>
+      <ul><li>Penyedia: Simulasi atau Midtrans QRIS.</li><li>Lingkungan: Sandbox untuk uji coba, Production untuk menagih sungguhan.</li><li>Server key (disamarkan), client key, merchant ID, batas bayar dalam menit.</li><li>"Uji kunci" memastikan Midtrans menerima kuncinya.</li></ul>
+      <h3>Catatan</h3>
+      <ul><li>Nilai bawaan dari <code>.env</code>. "Pakai bawaan .env" menghapus simpanan.</li><li>Client key dan merchant ID di screenshot ini diganti contoh.</li></ul>
+    </div></div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/pengaturan.html</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Petugas</div><h2>Dasbor operator</h2></div><div class="num">15</div></div>
+  <div class="shot"><div class="img"><img src="shots/operator.jpg"></div>
+    <div class="notes">
+      <span class="tag">PIN admin</span>
+      <h3>Isi layar</h3>
+      <ul><li>Angka hari ini: pendapatan, pesanan lunas, foto dicetak, menunggu bayar.</li><li>Status kamera, AI, pembayaran, printer, softcopy.</li><li>Pesanan terbaru dengan metode bayar, "Salin URL QR" untuk sandbox, dan Refund.</li><li>Rekap penjualan per hari, area terlaris, metode bayar, unduh CSV.</li></ul>
+      <h3>Pesanan bayar dulu</h3>
+      <ul><li>Pesanan yang belum memilih latar tertulis "belum dipilih" di kolom Area.</li></ul>
+    </div></div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>/operator.html</span></div>
+</section>
+
+<section class="page">
+  <div class="head"><div><div class="kick">Lampiran</div><h2>Uji sandbox Midtrans dan daftar layar</h2></div><div class="num">16</div></div>
+  <div style="display:grid;grid-template-columns:1fr 1.1fr;gap:10mm;flex:1;min-height:0">
+    <div class="card">
+      <h3>Membayar QR sandbox</h3>
+      <ol>
+        <li>Di kiosk, tekan "Bayar", lalu "Bayar" lagi. QR muncul dengan label Sandbox.</li>
+        <li>Buka <code>/operator.html</code>, tekan "Salin URL QR" pada pesanan yang menunggu.</li>
+        <li>Buka simulator QRIS sandbox Midtrans: <code>simulator.sandbox.midtrans.com/v2/qris/index</code>.</li>
+        <li>Tempel URL QR, tekan "Scan QR", lalu "Pay".</li>
+        <li>Dalam 3 detik kiosk menampilkan "Lunas!" dan lanjut ke cari foto.</li>
+      </ol>
+      <p style="margin-top:3mm;color:var(--mute)">QR sandbox tidak bisa dibayar dengan aplikasi e-wallet sungguhan. Ganti ke Production di halaman pengaturan untuk menagih uang sungguhan.</p>
+    </div>
+    <table>
+      <tr><th>Layar</th><th>Alamat</th><th>Pengguna</th></tr>
+      <tr><td>Halaman depan, Foto</td><td>/</td><td>Tamu</td></tr>
+      <tr><td>Bayar, QRIS, lunas</td><td>/#bayar</td><td>Tamu</td></tr>
+      <tr><td>Area</td><td>/#area</td><td>Tamu</td></tr>
+      <tr><td>Cetak, pratinjau</td><td>/#cetak</td><td>Tamu</td></tr>
+      <tr><td>Ambil hasil foto</td><td>/#scan</td><td>Tamu</td></tr>
+      <tr><td>Softcopy</td><td>/hasil.html?o=&lt;kode&gt;</td><td>Tamu di ponsel</td></tr>
+      <tr><td>Pengaturan</td><td>/pengaturan.html</td><td>Petugas, PIN</td></tr>
+      <tr><td>Dasbor operator</td><td>/operator.html</td><td>Petugas, PIN</td></tr>
+      <tr><td>Tinjauan desain</td><td>/?tinjau</td><td>Tim desain</td></tr>
+    </table>
+  </div>
+  <div class="foot"><span>WE Photobooth Dusun Bambu · Dokumen UI/UX</span><span>7 Desember 2026</span></div>
+</section>
+
+</body>
+</html>

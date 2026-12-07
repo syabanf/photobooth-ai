@@ -21,7 +21,8 @@
 - Domain didaftarkan di cloudflared + baris baru di PORTS.md
 
 ## Alur dan kamera
-- Alur: kamera antrean memotret otomatis -> pengunjung memilih fotonya -> hasil di tiap area Dusun Bambu -> bayar -> cetak.
+- Alur (bayar dulu, 1 booth): tombol "Bayar Rp 25.000" di halaman depan -> QRIS -> lunas -> pengunjung mencari fotonya dan menekan "Ini kami!" -> pilih satu area -> cetak. Satu pesanan = satu foto 4R + softcopy, tanpa bingkai kayu.
+- Sesi yang sudah lunas tetap hidup sampai fotonya dicetak, termasuk saat waktu diam habis, supaya bayaran tamu tidak hilang. Setelah layar Cetak, halaman depan kembali meminta bayar.
 - Layar "Foto kalian" memakai kamera browser (wajib HTTPS) dan memotret otomatis tiap 10 detik bila ada orang di bingkai; fotonya langsung masuk ke dinding thumbnail. Sumber bisa diganti ke kamera RTSP, lihat "Kamera RTSP".
 - Pemisahan orang memakai MediaPipe Selfie Segmenter, tersimpan lokal di `design/vendor/mediapipe/` (versi di berkas `VERSION`).
 - Foto area ada di `design/img/` (1200x800). Daftar area dan penyesuaian warnanya ada di konstanta `AREAS` dalam `design/index.html`.
@@ -43,7 +44,7 @@
 
 ## Tampilan live dan simulasi
 - Halaman kiosk (`/`) tampil dalam mode live: tanpa bilah "Peta layar". Tambahkan `?tinjau` untuk memunculkan bilah itu dan tombol potret/lanskap.
-- Pembayaran: tombol "Bayar dengan QRIS" membuat pesanan, menampilkan layar QRIS dengan hitung mundur, lalu menandai pesanan lunas sendiri setelah 7 detik (mengetuk QR mempercepat). Ini SIMULASI: tidak ada uang yang ditagih, QR-nya bukan QR pembayaran, dan ada tanda kecil "Simulasi" di sudut layar QRIS. Ganti fungsi `payBtn`/`payDone` di `design/index.html` saat gateway asli tersedia.
+- Pembayaran: tombol Bayar di layar bayar membuat pesanan tanpa area (`areas: []`), lalu menampilkan QRIS dari penyedia yang aktif (lihat "Pesanan dan pembayaran"). Area tercatat di pesanan saat foto final diunggah dari layar Cetak.
 - Cetak: animasi bertahap (menyiapkan, foto 1..N, selesai), lalu kembali ke halaman depan setelah 60 detik. Printer belum terhubung.
 - Waktu habis (8 menit di layar selain halaman depan) mengembalikan kiosk ke halaman depan.
 - Dasbor operator: `/operator.html` (PIN sama dengan pengaturan, `ADMIN_PIN`). Isinya pendapatan dan pesanan hari ini, grafik per jam, status kamera/AI/pembayaran/printer, dan 25 pesanan terakhir. Data dari `GET /api/admin/summary`.
@@ -82,7 +83,7 @@
 - "Unduh CSV" mengunduh semua pesanan dalam rentang itu (`GET /api/admin/sales.csv`), bisa dibuka di Excel.
 - Data pesanan di `data/photobooth.db` (SQLite, tabel `orders`), foto final di `data/orders/<kode>/<area>.jpg`.
 - Softcopy: `design/hasil.html?o=<kode>`. QR di layar Cetak mengarah ke sana; menu "Ambil hasil foto" menerima kode 8 karakter.
-- Harga dihitung di server (`PRICE_STEPS` di `api/server.py`) dan harus sama dengan `PRICE` di `design/index.html`.
+- Harga dihitung di server (`PRICE_STEPS` di `api/server.py`). Kiosk memakai harga 1 foto (`PRICE` di `design/index.html`), yang harus sama dengan `PRICE_STEPS[0]`. Pesanan dengan `areas: []` ditagih harga 1 foto.
 - Ketajaman: prompt AI versi `v2-tajam`, lalu `finish()` di halaman menaikkan kontras dan menajamkan.
 - Latar dikunci: `finish()` hanya mengambil orang dari hasil AI dan menempelkannya ke foto latar asli, lalu `brandMark()` menambah watermark logo WE (kanan bawah) dan Mounty (kiri bawah) ke setiap foto hasil.
 
@@ -103,6 +104,10 @@ Untuk satu komputer yang menjadi server di jaringan lokal kiosk. Kamera browser 
 Kamera RTSP di server Mac: VM Colima tidak bisa menjangkau perangkat LAN lain, jadi `docker-compose.lan.yml` mematikan service `cam` dan agen kamera jalan langsung di Mac. Pasang sekali dengan `sh scripts/install-cam-agent.sh` (butuh `python3` dan `ffmpeg` dari Homebrew). Skrip itu menyalin `camera/agent.py`, `certs/ca.crt`, dan `CAMERA_TOKEN` ke `~/Library/Application Support/we-photobooth/` karena launchd tidak boleh membaca `~/Documents`, lalu memasang LaunchAgent yang menyala saat login dan hidup lagi bila mati. Jalankan ulang skrip itu setelah `agent.py`, token, atau CA berubah. Log: `~/Library/Logs/we-photobooth-cam.log`.
 
 QR softcopy di layar Cetak memakai alamat yang sama, jadi ponsel tamu juga harus berada di jaringan itu dan akan melihat peringatan sertifikat. Server produksi tidak memakai `docker-compose.lan.yml`.
+
+## Dokumen UI/UX
+- `docs/ui-ux-we-photobooth.pdf` dibuat dari screenshot kiosk. Sumbernya di `docs/ui-ux/`: `capture.js` memotret tiap layar di `https://localhost` (butuh server LAN dan Google Chrome), `doc.html` menyusun halamannya, `print.js` mencetak PDF.
+- Buat ulang setelah tampilan berubah: `cd docs/ui-ux && npm i && npm run pdf`. AI, pesanan, Midtrans, dan kamera ditiru saat memotret, jadi tidak ada biaya atau data baru.
 
 ## Berkas yang TIDAK ikut repo
 Sengaja diabaikan `.gitignore` karena berisi rahasia atau data tamu. Di server tetap ada:

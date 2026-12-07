@@ -8,6 +8,7 @@ AI penyatu foto (OpenAI):
 
 Pesanan:
   POST /api/orders                     {"areas":["danau","api"],"contact":"08..","frame":false}
+                                       areas [] = bayar dulu: harga 1 foto, area tercatat saat foto pertama diunggah
   GET  /api/orders/<kode>              status, total, daftar foto
   POST /api/orders/<kode>/charge       buat tagihan: QRIS Midtrans, atau {"provider":"simulasi"}
   GET  /api/orders/<kode>/status       status bayar; pesanan Midtrans yang masih menunggu dicek ke Midtrans
@@ -567,9 +568,9 @@ class H(BaseHTTPRequestHandler):
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n <= 0 or n > MAX_BYTES:
+        if n < 0 or n > MAX_BYTES:
             raise ValueError("ukuran permintaan tidak sah")
-        return json.loads(self.rfile.read(n))
+        return json.loads(self.rfile.read(n)) if n else {}  # kiosk memanggil /cancel tanpa badan
 
     def get_order(self, code):
         with db() as c:
@@ -777,14 +778,14 @@ class H(BaseHTTPRequestHandler):
     def create_order(self, req):
         picked = req.get("areas")
         valid = areas()
-        if not isinstance(picked, list) or not picked or len(set(picked)) != len(picked) or any(a not in valid for a in picked):
+        if not isinstance(picked, list) or len(set(picked)) != len(picked) or any(a not in valid for a in picked):
             return self.send(400, {"error": "daftar area tidak sah"})
         frame = bool(req.get("frame"))
         contact = str(req.get("contact") or "")[:120]
         code = new_code()
         with db() as c:
             c.execute("INSERT INTO orders(code,created,status,total,areas,contact,frame) VALUES(?,?,?,?,?,?,?)",
-                      (code, now(), "pending", price(len(picked), frame), json.dumps(picked), contact, int(frame)))
+                      (code, now(), "pending", price(max(1, len(picked)), frame), json.dumps(picked), contact, int(frame)))
         self.send(201, order_json(self.get_order(code)))
 
     def pay(self, code, req):
@@ -919,12 +920,18 @@ class H(BaseHTTPRequestHandler):
         if row["status"] != "paid":
             return self.send(402, {"error": "pesanan belum lunas"})
         area = str(req.get("area", ""))
-        if area not in json.loads(row["areas"]):
+        picked = json.loads(row["areas"])
+        if area not in picked and (picked or area not in areas()):
             return self.send(400, {"error": "area bukan bagian pesanan"})
         try:
             jpeg = decode_jpeg(req.get("image", ""))
         except Exception:
             return self.send(400, {"error": "gambar harus JPEG"})
+        if not picked:  # pesanan bayar dulu: area dipilih setelah lunas, satu foto per pesanan
+            with db() as c:
+                c.execute("UPDATE orders SET areas=? WHERE code=? AND areas='[]'", (json.dumps([area]), code))
+            if area not in json.loads(self.get_order(code)["areas"]):  # unggahan lain lebih dulu memilih area
+                return self.send(400, {"error": "area bukan bagian pesanan"})
         os.makedirs(os.path.join(ORDER_DIR, code), exist_ok=True)
         with open(os.path.join(ORDER_DIR, code, area + ".jpg"), "wb") as f:
             f.write(jpeg)

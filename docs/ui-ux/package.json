@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "description": "Membuat docs/ui-ux-we-photobooth.pdf dari screenshot kiosk",
+  "scripts": {"pdf": "node capture.js && node print.js ../ui-ux-we-photobooth.pdf"},
+  "dependencies": {"playwright-core": "^1"}
+}

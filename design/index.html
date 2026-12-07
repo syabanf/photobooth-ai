@@ -189,8 +189,6 @@ body.portrait .lightbox .lbp,body.portrait .lightbox .lbn{top:auto;bottom:22px}
 .ar{border-radius:14px;overflow:hidden;background:var(--paper);border:1px solid var(--line);outline:3px solid transparent;position:relative;text-align:left}
 .ar.view{outline-color:var(--forest)}
 .ar .nm{padding:8px 10px;gap:6px;white-space:nowrap;font-size:14.5px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
-.ar .pk{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);color:var(--mute);display:inline-flex;align-items:center;justify-content:center}
-.ar .pk.on{background:var(--copper);border-color:var(--copper);color:#fff}
 .price{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:14px;font-size:16px;color:var(--mute)}
 .price b{white-space:nowrap;font-family:var(--display);font-size:28px;font-weight:700;color:var(--ink)}
 
@@ -203,9 +201,6 @@ body.portrait .lightbox .lbp,body.portrait .lightbox .lbn{top:auto;bottom:22px}
 .field label{display:block;font-size:15px;font-weight:600;margin-bottom:7px}
 .field input{width:100%;height:60px;border:1px solid var(--line);border-radius:14px;padding:0 18px;font:inherit;font-size:17px;background:var(--ivory)}
 .field input:focus{outline:2px solid var(--moss);outline-offset:1px}
-.addon{display:flex;align-items:center;gap:14px;padding:15px 0;border-top:1px solid var(--line);font-size:15px;font-weight:500;margin-top:24px}
-.addon input{width:28px;height:28px;flex:none;accent-color:var(--forest)}
-.addon span{margin-left:auto;color:var(--mute)}
 .sum .rowl{display:flex;justify-content:space-between;font-size:17px;margin-top:12px}
 .sum .tot{border-top:1px solid var(--line);margin-top:16px;padding-top:16px;font-weight:600}
 .sum .tot b{font-family:var(--display);font-size:28px;font-weight:700;color:var(--copper)}
@@ -283,7 +278,6 @@ body.portrait .lightbox .lbp,body.portrait .lightbox .lbn{top:auto;bottom:22px}
 .cetak .l{border-right:0}
 /* ---------- warna tombol: hijau WE menggantikan merah ---------- */
 .btn.pri{background:var(--moss);box-shadow:0 4px 0 #3D7243} .btn.pri:active{box-shadow:0 1px 0 #3D7243}
-.ar .pk.on{background:var(--moss);border-color:var(--moss)}
 .pol.sel{outline-color:var(--sun)}
 .spotbar i{background:var(--moss)} .spotcard.hold .spotbar i{background:var(--navy)}
 .sum .tot b{color:var(--navy)}
@@ -300,6 +294,8 @@ body.portrait .lightbox .lbp,body.portrait .lightbox .lbn{top:auto;bottom:22px}
 .spotact .arr{height:70px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-size:22px;font-weight:700;color:var(--navy);box-shadow:0 3px 0 var(--line)}
 .spotact .arr:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
 .spotact .btn{height:70px;font-size:21px;padding:0 10px}
+.spotact .ys{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05}
+.spotact .ys small{font-size:.66em;font-weight:600;opacity:.9}
 .spottip{display:flex;align-items:center;gap:14px;margin-top:auto}
 .spottip img{width:96px;flex:none}
 .spottip p{position:relative;background:var(--sand);border-radius:16px;padding:14px 16px;font-size:16px;line-height:1.4;font-weight:500}
@@ -339,7 +335,6 @@ body.portrait .cetak .l{border-bottom:0}
 .pay .sum::before{content:"";position:absolute;left:28px;right:28px;top:0;height:6px;border-radius:0 0 6px 6px;background:linear-gradient(90deg,var(--rainbow))}
 .sum .rowl.item span:last-child{color:var(--mute);font-size:13px}
 .sum .rowl.item span:first-child::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sun);margin-right:10px}
-.pay .addon{margin-top:14px;padding:0;min-height:62px;border-bottom:1px solid var(--line)}
 .pay .sum .tot{border-top:0;margin-top:6px}
 .pay .field{margin-top:14px}
 /* pembayaran QRIS */
@@ -426,7 +421,6 @@ body.mobile .panel h3{font-size:18px}
 body.mobile .panel .sub{display:none}
 body.mobile .areas{grid-template-columns:repeat(2,1fr);gap:8px}
 body.mobile .ar .nm{font-size:11px;padding:6px 7px}
-body.mobile .ar .pk{width:28px;height:28px}
 body.mobile .price{padding-top:8px;font-size:11.5px}
 body.mobile .price b{font-size:20px}
 body.mobile .ai b{font-size:17px}
@@ -448,8 +442,6 @@ body.mobile .picked.n2,body.mobile .picked.n3,body.mobile .picked.n4{grid-templa
 body.mobile .picked .ph{width:auto}
 body.mobile .field{margin-top:12px}
 body.mobile .field input{height:52px;font-size:16px}
-body.mobile .addon{margin-top:12px;font-size:14px;min-height:52px}
-body.mobile .addon input{width:24px;height:24px}
 body.mobile .qr{width:140px;margin:12px auto 8px}
 body.mobile .sum small{font-size:11.5px;margin-bottom:10px}
 /* cetak */
@@ -494,7 +486,6 @@ body.mobile .codein input{width:300px;height:52px}
 .pol span .ic{width:13px;height:13px}
 .panel h3{display:flex;align-items:center;gap:10px}
 .panel h3 .ic{width:26px;height:26px;color:var(--moss)}
-.ar .pk .ic{width:20px;height:20px;stroke-width:2.6}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--navy)}
 .chip .ic{width:16px;height:16px}
@@ -506,7 +497,7 @@ body.mobile .codein input{width:300px;height:52px}
 .eyebrow .ic{width:15px;height:15px}
 .sum .rowl span{display:inline-flex;align-items:center;gap:6px}
 .sum .rowl .ic{width:16px;height:16px;color:var(--mute)}
-.addon .ic,.field label .ic,.paym .ic{width:18px;height:18px;color:var(--navy)}
+.field label .ic,.paym .ic{width:18px;height:18px;color:var(--navy)}
 .field label,.paym small{display:flex;align-items:center;gap:8px}
 .modal .seal .ic{width:36px;height:36px;stroke-width:3}
 .modal .m>p .ic{width:16px;height:16px}
@@ -532,15 +523,11 @@ body.mobile .codein input{width:300px;height:52px}
    teks tombol tidak ikut terseleksi, dan kontrol kecil punya area ketuk minimal 56 px. */
 *{-webkit-tap-highlight-color:transparent}
 button,label,.ar,.pol{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-button,.ar,.pol,.addon{cursor:pointer}
-.back,.arr,.ar,.pk,.wallmode button,.lightbox button:not(.lbs),.addon{transition:transform .08s,background-color .12s}
+button,.ar,.pol{cursor:pointer}
+.back,.arr,.ar,.wallmode button,.lightbox button:not(.lbs){transition:transform .08s,background-color .12s}
 .back:active,.arr:active,.wallmode button:active,.lightbox button:not(.lbs):active{transform:scale(.9)}
 .lightbox .lbs:active{transform:translateY(3px);box-shadow:0 1px 0 #3D7243}
 .ar:active{transform:scale(.97)}
-.ar .pk{position:relative}
-.ar .pk::after{content:"";position:absolute;inset:-10px}
-.ar .pk:active{transform:scale(.85)}
-.addon:active{background:var(--sand)}
 .wallmode button{min-width:58px}
 .field input,.codein input{caret-color:var(--moss)}
 /* ---------- kiosk 22" ---------- */
@@ -577,24 +564,24 @@ body.mobile .btn.sq{width:52px}
 </section>
 
 <section class="screen" id="area">
-  <header class="top" data-step="2" data-back="cari"></header>
+  <header class="top" data-step="3" data-back="cari"></header>
   <div class="area">
     <div class="l">
       <div class="big"><div class="frame" id="bigPrev"></div><div class="ai" id="ai"><div class="sweep"></div><span class="st s1">✦</span><span class="st s2">✦</span><span class="st s3">✦</span><span class="st s4">✦</span><span class="st s5">✦</span><span class="st s6">✦</span><span class="st s7">✦</span><span class="st s8">✦</span>
         <div class="orb"><i class="ring"></i><img src="img/brand/mounty.png" alt=""></div><b>Sebentar ya</b><span id="aiTxt">Menata latar...</span><div class="bar"><i></i></div></div><span class="aitag" id="aiTag"></span></div>
-      <div class="orig"><span id="origPh"></span><div class="chips"><span class="chip"><i data-ic="camera"></i>Asli</span><span class="chip"><i data-ic="sparkle"></i>Tanpa "Preview" setelah bayar</span></div></div>
+      <div class="orig"><span id="origPh"></span><div class="chips"><span class="chip"><i data-ic="camera"></i>Asli</span><span class="chip"><i data-ic="sparkle"></i>Tanpa "Preview"</span></div></div>
     </div>
     <div class="panel scroll">
       <h3><i data-ic="pin"></i>Pilih latar</h3>
       <div class="areas scroll" id="areas"></div>
-      <div class="price"><span id="priceInfo"></span><b id="priceTot"></b></div>
-      <div class="actrow"><button class="btn out sq" data-go="cari" aria-label="Kembali"><i data-ic="back"></i></button><button class="btn pri" id="toBayar" data-go="bayar">Bayar<i data-ic="right"></i></button></div>
+      <div class="price"><span><i data-ic="check"></i>Lunas · 1 foto</span><b id="paidTag"></b></div>
+      <div class="actrow"><button class="btn out sq" data-go="cari" aria-label="Kembali"><i data-ic="back"></i></button><button class="btn pri" data-go="cetak"><i data-ic="printer"></i>Cetak</button></div>
     </div>
   </div>
 </section>
 
 <section class="screen" id="bayar">
-  <header class="top" data-step="3" data-back="area"></header>
+  <header class="top" data-step="1" data-back="cari"></header>
   <div class="pay">
     <div class="show">
       <div class="showhead"><h2 class="t" id="orderName"></h2></div>
@@ -604,11 +591,10 @@ body.mobile .btn.sq{width:52px}
     <div class="box sum">
       <span class="eyebrow"><i data-ic="receipt"></i>Ringkasan</span>
       <div id="sumLines"></div>
-      <label class="addon"><input type="checkbox" id="addFrame"><i data-ic="frame"></i>Bingkai kayu<span>+ Rp 25.000</span></label>
       <div class="rowl tot"><span>Total</span><b id="sumTot"></b></div>
       <div class="field"><label><i data-ic="chat"></i>Softcopy ke</label><input id="contact" placeholder="WhatsApp / email"></div>
       <div class="paym"><b class="qrislogo">QRIS</b><small><i data-ic="phone"></i>E-wallet & m-banking</small></div>
-      <div class="actrow"><button class="btn out sq" data-go="area" aria-label="Kembali"><i data-ic="back"></i></button><button class="btn pri" id="payBtn"><i data-ic="qr"></i>Bayar</button></div>
+      <div class="actrow"><button class="btn out sq" data-go="cari" aria-label="Kembali"><i data-ic="back"></i></button><button class="btn pri" id="payBtn"><i data-ic="qr"></i>Bayar</button></div>
     </div>
   </div>
   <div class="modal" id="qris"><div class="m qm">
@@ -621,7 +607,7 @@ body.mobile .btn.sq{width:52px}
     <span class="simtag">Simulasi</span>
   </div></div>
   <div class="modal" id="paid"><div class="m"><div class="seal"><i data-ic="check"></i></div><h3>Lunas!</h3><p><b id="paidCode" style="color:var(--ink)"></b></p>
-    <button class="btn pri wide" data-go="cetak"><i data-ic="printer"></i>Cetak</button></div></div>
+    <button class="btn pri wide" data-go="cari"><i data-ic="search"></i>Cari foto kalian</button></div></div>
 </section>
 
 <section class="screen" id="cetak">
@@ -684,7 +670,7 @@ const AREAS=[
  {id:'malam',name:'Seluncur Malam',grade:'contrast(1.06) saturate(1.1)'},
 ];
 /* harga: 1 foto 25rb, 2 = 45rb, 3 = 60rb, 4 = 75rb, tiap foto berikutnya +15rb */
-const PRICE=Object.fromEntries(Array.from({length:AREAS.length},(_,i)=>[i+1,[25000,45000,60000,75000][i]??75000+(i-3)*15000]));
+const PRICE=25000; // satu foto + softcopy, dibayar sebelum memilih foto. Harus sama dengan PRICE_STEPS[0] di api/server.py
 const areaOf=id=>AREAS.find(a=>a.id===id);
 
 /* ---------- foto ---------- */
@@ -799,12 +785,12 @@ function qr(el,seed){let s=seed,h='<rect width="25" height="25" fill="#fff"/>';c
 let capId=0;
 /* foto contoh untuk mode demo: tiga orang, masing-masing juga versi cermin */
 const demoCaps=()=>[['p10',0],['p7',0],['p11',0],['p4',0],['p1',0],['p5',0],['p2',0],['p6',0],['p3',0],['p4',1],['p2',1],['p5',1],['p1',1]].map(([n,flip],i)=>reg({id:++capId,cut:`img/demo/${n}.png`,flip,t:Date.now()-(i*95+20)*1000}));
-const S={caps:demoCaps(),cap:null,view:'danau',pick:['danau'],paid:false};
+const S={caps:demoCaps(),cap:null,view:'danau',pick:['danau'],paid:false,order:null,done:false};
 const IDLE=480;
 let left=IDLE,runId=0,progT=null,heroI=0,capT=null,spotT=null,spotId=0,holdUntil=0,wallAt=0;
 
 /* ---------- header ---------- */
-const STEPS=[['Foto','camera'],['Area','pin'],['Bayar','wallet'],['Cetak','printer']];
+const STEPS=[['Bayar','wallet'],['Foto','camera'],['Area','pin'],['Cetak','printer']];
 $$('.top').forEach(h=>{const n=+h.dataset.step,b=h.dataset.back;
   h.innerHTML=(b?`<button class="back" data-go="${b}" aria-label="Kembali">${ic('back')}</button>`:'')+`<div class="brand"><img src="img/brand/logo.png" alt="WE"><i>Photo Studio · Dusun Bambu</i></div><span class="grow"></span>`+
    (n?`<div class="steps">${STEPS.map(([s,k],i)=>`<span class="${i+1===n?'on':i+1<n?'ok':''}"><i>${ic(i+1<n?'check':k)}</i>${s}</span>`).join('')}</div><span class="grow"></span><span class="timer">${ic('clock')}<b data-timer>08:00</b></span>`:'');});
@@ -921,16 +907,15 @@ function rSpot(fresh){let c=capOf(spotId);if(!c){c=S.caps[0];spotId=c?c.id:0;}
   $('#spotCard').classList.toggle('hold',Date.now()<holdUntil);
   $('#spotPh').innerHTML=c?rawPh(c):`<div class="ph wait">${ic('camera')}Menunggu antrean</div>`;
   $('#spotAgo').innerHTML=c?ic('clock')+ago(c.t):'';$('#spotClock').textContent=c?clock(c.t):'';
-  $('#spotNew').style.display=fresh?'block':'none';$('#spotYes').disabled=!c;
+  $('#spotNew').style.display=fresh?'block':'none';$('#spotYes').disabled=!c&&S.paid;
   $$('#wall .pol').forEach(e=>e.classList.toggle('sel',+e.dataset.cap===spotId));
   const b=$('#spotBar');b.classList.remove('run');void b.offsetWidth;b.classList.add('run');}
 function stepSpot(d,random){const n=S.caps.length;if(n<2)return;const i=S.caps.findIndex(c=>c.id===spotId);
   let j=(i+d+n)%n;if(random)do{j=Math.floor(Math.random()*n);}while(j===i);spotId=S.caps[j].id;rSpot();}
 function rArea(){const c=S.cap,a=areaOf(S.view);
   $('#bigPrev').innerHTML=resPh(c,a,!S.paid)+CAPTION(a);$('#origPh').innerHTML=rawPh(c);
-  $('#areas').innerHTML=AREAS.map(x=>`<div class="ar ${x.id===S.view?'view':''}" data-view="${x.id}">${resPh(c,x,false)}<span class="nm">${x.name}<button class="pk ${S.pick.includes(x.id)?'on':''}" data-pick="${x.id}" aria-label="${S.pick.includes(x.id)?'Hapus':'Tambah'}">${ic(S.pick.includes(x.id)?'check':'plus')}</button></span></div>`).join('');
-  const n=S.pick.length;$('#priceInfo').innerHTML=n?`${ic('image')}${n} foto${n<4?`<span class="chip">${ic('plus')}hemat</span>`:''}`:'';
-  $('#priceTot').textContent=n?rp(PRICE[n]):'';$('#toBayar').disabled=!n;
+  $('#areas').innerHTML=AREAS.map(x=>`<div class="ar ${x.id===S.view?'view':''}" data-view="${x.id}">${resPh(c,x,false)}<span class="nm">${x.name}</span></div>`).join('');
+  $('#paidTag').textContent=S.order?S.order.code:'';
   /* selama hasil akhir area ini belum tiba, foto ditutup animasi tunggu */
   const k=c.id+'|'+a.id,wait=AI.on&&!AI.done.has(k)&&!AI.fail.has(k);magic(wait||picking);
   if(wait)aiBlend(c,a).then(u=>{if(!u)AI.fail.add(k);if(S.cap===c&&S.view===a.id&&$('#area').classList.contains('active'))rArea();});}
@@ -938,17 +923,20 @@ const MAGIC=['Menata latar...','Memadukan cahaya...','Hampir jadi...'];
 let magicT=null,magicI=0,picking=false;
 function magic(on){const el=$('#ai');if(on===el.classList.contains('on'))return;el.classList.toggle('on',on);clearInterval(magicT);
   if(on){magicI=0;$('#aiTxt').textContent=MAGIC[0];magicT=setInterval(()=>{$('#aiTxt').textContent=MAGIC[++magicI%MAGIC.length];},2200);}}
-function rBayar(){const n=S.pick.length,add=$('#addFrame').checked?25000:0;
-  $('#orderName').innerHTML=`${ic('printer')}${n} foto siap cetak`;
-  const pk=$('#picked');pk.className='picked n'+Math.min(n,4);
-  pk.innerHTML=S.pick.map((id,i)=>{const a=areaOf(id);return `<div class="frame" style="--r:${[-2,2.5,-1.5,2][i%4]}deg">${resPh(S.cap,a,true)}${CAPTION(a)}</div>`;}).join('');
-  $('#sumLines').innerHTML=S.pick.map(id=>`<div class="rowl item"><span>${areaOf(id).name}</span><span>${ic('printer')}4R</span></div>`).join('')+
-    `<div class="rowl"><span>${ic('image')}${n} foto + ${ic('download')}softcopy</span><span>${rp(PRICE[n])}</span></div>`+(add?`<div class="rowl"><span>${ic('frame')}Bingkai kayu</span><span>${rp(add)}</span></div>`:'');
-  $('#sumTot').textContent=rp(PRICE[n]+add);S.total=PRICE[n]+add;}
+/* layar bayar tampil sebelum foto dipilih: contoh tiga latar, satu foto 4R + softcopy */
+function rBayar(){
+  $('#orderName').innerHTML=`${ic('printer')}1 foto + softcopy`;
+  const pk=$('#picked');pk.className='picked n3';
+  pk.innerHTML=AREAS.slice(0,3).map((a,i)=>`<div class="frame" style="--r:${[-2,2.5,-1.5][i]}deg"><div class="ph"><img class="bgi" src="img/${a.id}.jpg" alt=""></div>${CAPTION(a)}</div>`).join('');
+  $('#sumLines').innerHTML=`<div class="rowl item"><span>${ic('pin')}1 latar pilihan</span><span>${ic('printer')}4R</span></div>`+
+    `<div class="rowl"><span>${ic('image')}1 foto + ${ic('download')}softcopy</span><span>${rp(PRICE)}</span></div>`;
+  $('#sumTot').textContent=rp(PRICE);}
+/* "Ini kami!" baru bisa dipakai setelah lunas; sebelum itu tombolnya membuka layar bayar */
+function rYes(){$('#spotYes').innerHTML=S.paid?ic('check')+'Ini kami!':ic('wallet')+`<span class="ys">Bayar<small>${rp(PRICE)}</small></span>`;}
 const needCap=()=>{if(!S.cap){S.cap=S.caps[0]||demoCaps()[0];S.pick=['danau'];S.view='danau';}if(!S.pick.length)S.pick=['danau'];};
 
 /* ---------- navigasi ---------- */
-[['cari','Foto kalian'],['area','Pilih area'],['bayar','Bayar'],['cetak','Cetak'],['scan','Scan QR']]
+[['bayar','Bayar'],['cari','Foto kalian'],['area','Pilih area'],['cetak','Cetak'],['scan','Scan QR']]
  .forEach(([id,l])=>{const b=document.createElement('button');b.textContent=l;b.dataset.go=id;$('#nav').appendChild(b);});
 function go(id){
   if(!$('#'+id))id='cari';
@@ -957,14 +945,14 @@ function go(id){
   $$('.screen').forEach(s=>s.classList.toggle('active',s.id===id));
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
   left=IDLE;$('#idle').classList.remove('on');
-  if(id==='cari'){Object.assign(S,{cap:null,pick:['danau'],view:'danau',paid:false,order:null});holdUntil=0;spotT=setInterval(()=>{if(Date.now()>holdUntil)stepSpot(1,true);},3500);
+  /* sesi yang sudah lunas tetap hidup sampai fotonya dicetak, juga saat waktu diam habis, supaya bayaran tamu tidak hilang */
+  if(id==='cari'){if(!S.paid||S.done)Object.assign(S,{paid:false,order:null,done:false});Object.assign(S,{cap:null,pick:['danau'],view:'danau'});rYes();holdUntil=0;spotT=setInterval(()=>{if(Date.now()>holdUntil)stepSpot(1,true);},3500);
     if(CAM.state==='on'){rCaps();capT=setInterval(camTick,CAM.every);}
     else{CAM.state='loading';rCaps();camStart().then(ok=>{if(run!==runId){if(ok)camStop();return;}
       CAM.state=ok?'on':'demo';if(ok){capT=setInterval(camTick,CAM.every);setTimeout(camTick,1200);}else if(!S.caps.length)S.caps=demoCaps();rCaps();});}}
   if(id==='area'){needCap();rArea();}
-  if(id==='bayar'){needCap();rBayar(); // hasil akhir yang tiba belakangan langsung menggantikan gambar di layar ini
-    S.pick.forEach(p=>aiBlend(S.cap,areaOf(p)).then(u=>{if(u)$$('#picked img[data-comp]').forEach(im=>{if(im.dataset.comp.startsWith(S.cap.id+'|'+p+'|'))im.src=u;});}));}
-  if(id==='cetak'){needCap();S.paid=true;const list=S.pick.map(areaOf);
+  if(id==='bayar'){if(S.paid)return go('cari');rBayar();}
+  if(id==='cetak'){needCap();S.done=true;const list=S.pick.map(areaOf);
     $('#stack').innerHTML=list.slice(0,3).reverse().map((a,k,arr)=>{const d=arr.length-1-k;
       return `<div class="frame" data-zoom="${a.id}" style="transform:translate(-50%,-50%) translate(${d*30}px,${-d*20}px) rotate(${-2+d*4}deg)">${resPh(S.cap,a,false)}${CAPTION(a)}</div>`;}).join('')+`<span class="tip">${ic('zoom')}Ketuk untuk perbesar</span>`;
     const ord=S.order,cap=S.cap,picks=S.pick.slice();
@@ -985,17 +973,14 @@ async function pickCap(c){if(!c)return;S.cap=c;S.view='danau';S.pick=['danau'];p
   await Promise.all([Promise.all(AREAS.map(a=>compose(c,a))).catch(()=>{}),new Promise(r=>setTimeout(r,2400))]);
   picking=false;if(run===runId)rArea();}
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-wall],[data-lb],[data-zoom],[data-pick],[data-go],[data-cap],[data-view],[data-spot]');if(!t)return;const d=t.dataset;
+  const t=e.target.closest('[data-wall],[data-lb],[data-zoom],[data-go],[data-cap],[data-view],[data-spot]');if(!t)return;const d=t.dataset;
   if(d.lb){if(d.lb==='x')lbShow(false);else zoom(S.pick[(S.pick.indexOf(lbArea)+(+d.lb)+S.pick.length)%S.pick.length]);return;}
   if(d.zoom){zoom(d.zoom);return;}
-  /* "+ Tambah" menambah atau mencabut satu area dari pesanan; minimal selalu ada satu */
-  if(d.pick){const k=S.pick.indexOf(d.pick);if(k>=0){if(S.pick.length>1)S.pick.splice(k,1);}else S.pick.push(d.pick);S.pick.sort((a,b)=>AREAS.indexOf(areaOf(a))-AREAS.indexOf(areaOf(b)));S.view=S.pick.includes(d.pick)?d.pick:S.pick[0];rArea();}
-  else if(d.go)go(d.go);
+  if(d.go)go(d.go);
   else if(d.wall){WALL=d.wall;try{localStorage.setItem('wall2',WALL);}catch(e){}rWall();}
   else if(d.cap!==undefined){if(WS.moved)return;spotId=+d.cap;holdUntil=Date.now()+90000;rSpot();} // geseran bukan ketukan; foto yang diketuk bertahan 90 detik
   else if(d.spot){holdUntil=Date.now()+8000;stepSpot(+d.spot);}
-  /* mengetuk area = memilihnya. Selama pesanan berisi satu foto, pilihan berpindah ke area yang diketuk */
-  else if(d.view){S.view=d.view;if(S.pick.length<=1)S.pick=[d.view];rArea();}
+  else if(d.view){S.view=d.view;S.pick=[d.view];rArea();} // satu foto per pesanan: mengetuk area = memilihnya
 });
 /* bagikan foto sebagai berkas gambar. Di ponsel/tablet membuka lembar berbagi (WhatsApp, Instagram, dll).
    Bila perangkat tidak mendukung berbagi berkas, fotonya diunduh sebagai JPG. */
@@ -1013,8 +998,7 @@ const lbShow=on=>$('#lb').classList.toggle('on',on);
 async function zoom(id){lbArea=id;const a=areaOf(id),c=S.cap;$('#lbCap').textContent=a.name+(S.pick.length>1?`  ${S.pick.indexOf(id)+1}/${S.pick.length}`:'');
   $$('#lb .lbp,#lb .lbn').forEach(b=>b.style.display=S.pick.length>1?'':'none');lbShow(true);
   $('#lbImg').src=AI.done.get(c.id+'|'+id)||await compose(c,a);}
-$('#addFrame').onchange=rBayar;
-$('#spotYes').onclick=()=>pickCap(capOf(spotId));
+$('#spotYes').onclick=()=>S.paid?pickCap(capOf(spotId)):go('bayar');
 /* pembayaran: server memilih penyedianya (lihat /pengaturan.html).
    Midtrans: QR dari qr_string Midtrans, kiosk menanyakan status tiap 3 detik sampai lunas atau kedaluwarsa.
    Simulasi: QR tiruan yang lunas sendiri setelah 7 detik; mengetuk QR mempercepat. Tanpa server: simulasi tanpa softcopy. */
@@ -1027,12 +1011,12 @@ async function payAbort(){const o=payGw;payGw=null;payStop();if(!o)return;
 async function payDone(o,viaGateway){payGw=null;payStop();
   try{S.order=!o?null:viaGateway?await (await fetch('api/orders/'+o.code,{cache:'no-store'})).json():await api(`orders/${o.code}/pay`,{method:'dummy'});}catch(e){S.order=null;}
   if(!$('#bayar').classList.contains('active'))return;
-  $('#paidCode').innerHTML=S.order?ic('receipt')+' '+S.order.code:'Tanpa softcopy (server tidak menjawab)';$('#paid').classList.add('on');
-  const run=runId;setTimeout(()=>{if(run===runId&&$('#paid').classList.contains('on'))go('cetak');},3500);}
+  S.paid=true;$('#paidCode').innerHTML=S.order?ic('receipt')+' '+S.order.code:'Tanpa softcopy (server tidak menjawab)';$('#paid').classList.add('on');
+  const run=runId;setTimeout(()=>{if(run===runId&&$('#paid').classList.contains('on'))go('cari');},3500);}
 $('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;let o=null,ch=null,err='';
-  try{o=await api('orders',{areas:S.pick,contact:$('#contact').value,frame:$('#addFrame').checked});ch=await api(`orders/${o.code}/charge`,{});}catch(e){err=e.message;}
+  try{o=await api('orders',{areas:[],contact:$('#contact').value});ch=await api(`orders/${o.code}/charge`,{});}catch(e){err=e.message;}
   b.disabled=false;if(!$('#bayar').classList.contains('active'))return;
-  const gw=ch&&ch.provider==='midtrans',tot=o?o.total:S.total;let sec=gw?ch.expires_in:300;
+  const gw=ch&&ch.provider==='midtrans',tot=o?o.total:PRICE;let sec=gw?ch.expires_in:300;
   $('#qAmt').textContent=rp(tot);$('#qWait').textContent='Menunggu...';$('#qrPay').onclick=null;
   $('.simtag').textContent=gw?(ch.env==='sandbox'?'Sandbox':''):'Simulasi';$('.simtag').hidden=gw&&ch.env!=='sandbox';
   const meta=()=>{$('#qMeta').textContent=(o?'Pesanan '+o.code+' · ':'')+'berlaku '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');};
