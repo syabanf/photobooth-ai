@@ -179,7 +179,8 @@ PAY_DEFAULT = {"mode": "midtrans" if PAYMENT_MODE == "midtrans" else "simulasi",
                "env": "production" if os.environ.get("MIDTRANS_ENV", "").strip() == "production" else "sandbox",
                "server_key": os.environ.get("MIDTRANS_SERVER_KEY", "").strip(),
                "client_key": os.environ.get("MIDTRANS_CLIENT_KEY", "").strip(),
-               "merchant_id": os.environ.get("MIDTRANS_MERCHANT_ID", "").strip(), "expiry": 15}
+               "merchant_id": os.environ.get("MIDTRANS_MERCHANT_ID", "").strip(), "expiry": 15,
+               "notify_url": os.environ.get("MIDTRANS_NOTIFY_URL", "").strip()}
 MIDTRANS_BASE = {"sandbox": "https://api.sandbox.midtrans.com", "production": "https://api.midtrans.com"}
 KEY_PREFIX = {"sandbox": "SB-Mid-", "production": "Mid-"}
 PAID_STATES = ("settlement", "capture")
@@ -238,18 +239,25 @@ def pay_validate(req, old):
         raise ValueError("merchant ID hanya huruf dan angka")
     cfg["merchant_id"] = mid
     cfg["expiry"] = max(5, min(60, int(req.get("expiry") or 15)))
+    # Midtrans hanya mengirim webhook ke https publik dengan sertifikat sah: tolak localhost, IP LAN, dan .local
+    url = str(req.get("notify_url") or "").strip()
+    host = urllib.parse.urlsplit(url).hostname or ""
+    if url and (not url.startswith("https://") or len(url) > 255 or "," in url or host == "localhost"
+                or host.endswith((".local", ".lan", ".test")) or re.match(r"^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.", host)):
+        raise ValueError("notification URL harus https:// dengan domain publik")
+    cfg["notify_url"] = url
     if cfg["mode"] == "midtrans" and not cfg["server_key"]:
         raise ValueError("isi server key Midtrans dulu")
     return cfg
 
 
-def midtrans(cfg, method, path, body=None, timeout=20):
+def midtrans(cfg, method, path, body=None, timeout=20, headers=None):
     """Panggil Midtrans; kembalikan (kode HTTP, isi JSON). MIDTRANS_BASE_URL hanya untuk uji lokal."""
     base = os.environ.get("MIDTRANS_BASE_URL") or MIDTRANS_BASE[cfg["env"]]
     auth = base64.b64encode((cfg["server_key"] + ":").encode()).decode()
     req = urllib.request.Request(base + path, method=method, data=json.dumps(body).encode() if body else None,
                                  headers={"Authorization": "Basic " + auth, "Accept": "application/json",
-                                          "Content-Type": "application/json"})
+                                          "Content-Type": "application/json", **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read() or b"{}")
@@ -289,6 +297,37 @@ def mt_cancel(cfg, ref):
     if str(j.get("status_code")) != "200" or str(j.get("order_id")) != ref:
         j = mt_status(cfg, ref, timeout=10)
     return apply_status(ref, j) if j else None
+
+
+def mt_sync(row, cfg):
+    """Tanyakan pesanan yang belum lunas ke Midtrans dan terapkan statusnya. Kembalikan baris terbaru."""
+    if row["status"] == "paid" or not row["pay_ref"] or row["pay_state"] in DEAD_STATES:
+        return row
+    j = cfg["server_key"] and cfg["env"] == row["pay_env"] and mt_status(cfg, row["pay_ref"])
+    if not j:
+        return row
+    if j.get("transaction_status") != row["pay_state"]:
+        pay_log(row["pay_ref"], "status", j)
+    return apply_status(row["pay_ref"], j) or row
+
+
+def reconcile_loop():
+    """Server LAN tidak menerima webhook, dan kiosk berhenti bertanya bila browsernya ditutup. Tiap menit, pesanan
+    Midtrans yang masih menunggu (24 jam terakhir) dicek ulang, jadi tamu yang sudah membayar tetap tercatat lunas."""
+    while True:
+        time.sleep(60)
+        try:
+            cfg = pay_load()
+            if cfg["mode"] != "midtrans" or not cfg["server_key"]:
+                continue
+            since = (datetime.datetime.now() - datetime.timedelta(hours=24)).isoformat(timespec="seconds")
+            with db() as c:
+                rows = c.execute("SELECT * FROM orders WHERE status!='paid' AND pay_state='pending' AND pay_env=? "
+                                 "AND created>=? ORDER BY created DESC LIMIT 20", (cfg["env"], since)).fetchall()
+            for row in rows:
+                mt_sync(row, cfg)
+        except Exception as e:  # jangan sampai pemeriksa berhenti karena satu kesalahan
+            print("rekonsiliasi midtrans error", repr(e), flush=True)
 
 
 def status_json(row):
@@ -813,10 +852,15 @@ class H(BaseHTTPRequestHandler):
         if row["pay_ref"] and row["pay_state"] == "pending" and row["pay_env"] == cfg["env"]:
             mt_cancel(cfg, row["pay_ref"])  # QR lama tidak boleh tetap bisa dibayar
         ref = "%s-%d" % (code, time.time())
+        n = max(1, len(json.loads(row["areas"])))
         body = {"payment_type": "qris", "transaction_details": {"order_id": ref, "gross_amount": row["total"]},
+                "item_details": [{"id": "foto-4r", "name": "Foto 4R + softcopy x%d%s" % (n, " + bingkai" if row["frame"] else ""),
+                                  "price": row["total"], "quantity": 1}],  # jumlah item harus sama dengan gross_amount
                 "custom_expiry": {"expiry_duration": cfg["expiry"], "unit": "minute"}}
+        # URL webhook per server menggantikan URL di dashboard, jadi beberapa server bisa berbagi satu akun Midtrans
+        hdr = {"X-Override-Notification": cfg["notify_url"]} if cfg["notify_url"] else None
         try:
-            st, j = midtrans(cfg, "POST", "/v2/charge", body)
+            st, j = midtrans(cfg, "POST", "/v2/charge", body, headers=hdr)
         except Exception as e:  # jaringan putus, DNS, timeout
             print("midtrans charge error", repr(e), flush=True)
             return self.send(502, {"error": "Midtrans tidak bisa dihubungi"})
@@ -839,14 +883,7 @@ class H(BaseHTTPRequestHandler):
         row = self.get_order(code)
         if not row:
             return self.send(404, {"error": "pesanan tidak ditemukan"})
-        if row["status"] != "paid" and row["pay_ref"] and row["pay_state"] not in DEAD_STATES:
-            cfg = pay_load()
-            j = cfg["server_key"] and cfg["env"] == row["pay_env"] and mt_status(cfg, row["pay_ref"])
-            if j:
-                if j.get("transaction_status") != row["pay_state"]:
-                    pay_log(row["pay_ref"], "status", j)
-                row = apply_status(row["pay_ref"], j) or row
-        self.send(200, status_json(row))
+        self.send(200, status_json(mt_sync(row, pay_load())))
 
     def notify(self, req):
         """Webhook Midtrans. Tanda tangan = SHA512(order_id + status_code + gross_amount + server key)."""
@@ -974,4 +1011,5 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print("wedb-api siap, ai=%s model=%s batas=%s bayar=%s" % (bool(KEY), MODEL, DAILY_LIMIT, PAYMENT_MODE), flush=True)
+    threading.Thread(target=reconcile_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8000"))), H).serve_forever()

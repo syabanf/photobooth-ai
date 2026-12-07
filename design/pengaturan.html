@@ -180,9 +180,9 @@ ol li{margin-top:6px}
             <div><label for="mid">Merchant ID <small>opsional</small></label><input id="mid" type="text" autocomplete="off"></div>
             <div><label for="pexp">Batas bayar <small>menit</small></label><input id="pexp" type="number" min="5" max="60"></div>
           </div>
-          <label for="notifyUrl">Notification URL <small>tempel di Settings &gt; Payment &gt; Notification URL</small></label>
-          <input id="notifyUrl" type="text" class="url" readonly>
-          <p class="hint">Kiosk di jaringan lokal tetap jalan tanpa URL ini: kiosk menanyakan status ke Midtrans tiap 3 detik selama QR tampil.</p>
+          <label for="notifyUrl">Notification URL <small>opsional, https dengan domain publik</small></label>
+          <input id="notifyUrl" type="url" class="url" autocomplete="off" spellcheck="false">
+          <p class="hint" id="notifyHint"></p>
         </div>
         <div class="acts"><button class="btn" id="paySave">Simpan</button><button type="button" class="btn ghost" id="payTest">Uji kunci</button><button type="button" class="btn ghost" id="payReset" hidden>Pakai bawaan .env</button><span class="msg" id="payMsg"></span></div>
       </form>
@@ -266,11 +266,13 @@ function pshow(){const mt=radio('pmode')==='midtrans',env=radio('penv')||'sandbo
 function pfill(s){PAYSET=s;document.querySelector(`input[name=pmode][value=${s.mode}]`).checked=true;
   document.querySelector(`input[name=penv][value=${s.env}]`).checked=true;
   $('#skey').value='';$('#ckey').value=s.client_key||'';$('#mid').value=s.merchant_id||'';$('#pexp').value=s.expiry;
-  $('#notifyUrl').value=location.origin+'/api/payment/notify';$('#payReset').hidden=s.source!=='admin';
+  const own=location.origin+'/api/payment/notify';$('#notifyUrl').value=s.notify_url||'';$('#notifyUrl').placeholder=own;
+  $('#notifyHint').textContent=(s.notify_url?'Midtrans mengirim webhook tagihan dari server ini ke URL di atas, menggantikan URL di dashboard.':'Kosong: Midtrans memakai Payment Notification URL di dashboard (Settings > Configuration).')+
+    ' Server ini juga mengecek pesanan yang menunggu ke Midtrans tiap menit, jadi kiosk di jaringan lokal tetap jalan tanpa webhook.';$('#payReset').hidden=s.source!=='admin';
   $('#paySrc').textContent=s.source==='admin'?'Memakai pengaturan yang disimpan di halaman ini.':'Memakai nilai bawaan dari .env.';pshow();}
 document.querySelectorAll('input[name=pmode],input[name=penv]').forEach(r=>r.addEventListener('change',pshow));
 $('#payForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#paySave');b.disabled=true;psay('Menyimpan...');
-  try{const j=await pcall('settings',{mode:radio('pmode'),env:radio('penv'),server_key:$('#skey').value.trim(),client_key:$('#ckey').value.trim(),merchant_id:$('#mid').value.trim(),expiry:+$('#pexp').value});
+  try{const j=await pcall('settings',{mode:radio('pmode'),env:radio('penv'),server_key:$('#skey').value.trim(),client_key:$('#ckey').value.trim(),merchant_id:$('#mid').value.trim(),expiry:+$('#pexp').value,notify_url:$('#notifyUrl').value.trim()});
     pfill(j.settings);psay(j.settings.mode==='midtrans'?'Tersimpan. Tekan Uji kunci untuk memastikan kunci diterima Midtrans.':'Tersimpan. Kiosk memakai pembayaran simulasi.','ok');}
   catch(err){psay(err.message,'err');}b.disabled=false;});
 $('#payReset').addEventListener('click',async()=>{if(!confirm('Hapus pengaturan yang disimpan di sini dan pakai nilai bawaan dari .env?'))return;
