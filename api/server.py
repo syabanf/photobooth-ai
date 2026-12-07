@@ -876,7 +876,7 @@ class H(BaseHTTPRequestHandler):
             c.execute("UPDATE orders SET pay_ref=?, pay_env=?, pay_state='pending', pay_qr=?, pay_expiry=? WHERE code=?",
                       (ref, cfg["env"], qr_url, expiry, code))
         self.send(200, {"provider": "midtrans", "env": cfg["env"], "qr_string": qr, "total": row["total"],
-                        "expires_in": cfg["expiry"] * 60})
+                        "expires_in": cfg["expiry"] * 60, "qr_url": qr_url if cfg["env"] == "sandbox" else ""})
 
     def order_status(self, code):
         """Status untuk kiosk yang menunggu. Kiosk di LAN tidak menerima webhook, jadi tiap tanya ikut mengecek Midtrans."""

@@ -350,6 +350,8 @@ body.portrait .cetak .l{border-bottom:0}
 .qwait i{width:16px;height:16px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--moss);animation:spin .9s linear infinite}
 .qm .note{display:block;margin-bottom:14px}
 .qm .btn{height:58px;font-size:17px}
+.sbx{margin:-6px 0 12px;padding:8px 10px;border-radius:10px;background:var(--sand);font-size:11.5px;line-height:1.45;color:var(--mute);text-align:left;overflow-wrap:anywhere}
+.sbx code{user-select:all;-webkit-user-select:all;color:var(--ink);font-size:11px;cursor:copy}
 .simtag{position:absolute;top:12px;right:14px;font-size:9px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
 body.mobile .modal .m.qm{width:340px;padding:20px 20px 18px}
 body.mobile .qm .qr{width:180px}
@@ -603,6 +605,7 @@ body.mobile .btn.sq{width:52px}
     <div class="qamt"><small>Total</small><b id="qAmt"></b></div>
     <p class="qwait"><i></i><span id="qWait">Menunggu...</span></p>
     <small class="note" id="qMeta"></small>
+    <p class="sbx" id="qSbx" hidden>Sandbox: tempel <code id="qSbxUrl" title="Ketuk untuk menyalin"></code> di simulator.sandbox.midtrans.com, menu QRIS.</p>
     <button class="btn out wide" id="qCancel"><i data-ic="x"></i>Batal</button>
     <span class="simtag">Simulasi</span>
   </div></div>
@@ -1019,6 +1022,8 @@ $('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;let o=null,c
   const gw=ch&&ch.provider==='midtrans',tot=o?o.total:PRICE;let sec=gw?ch.expires_in:300;
   $('#qAmt').textContent=rp(tot);$('#qWait').textContent='Menunggu...';$('#qrPay').onclick=null;
   $('.simtag').textContent=gw?(ch.env==='sandbox'?'Sandbox':''):'Simulasi';$('.simtag').hidden=gw&&ch.env!=='sandbox';
+  /* sandbox: QR tidak bisa dibayar aplikasi asli, jadi tampilkan URL gambarnya untuk simulator QRIS Midtrans */
+  const qu=gw&&ch.qr_url||'';$('#qSbx').hidden=!qu;$('#qSbxUrl').textContent=$('#qSbxUrl').dataset.u=qu;
   const meta=()=>{$('#qMeta').textContent=(o?'Pesanan '+o.code+' · ':'')+'berlaku '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');};
   $('#qris').classList.add('on');
   if(o&&!ch){$('#qrPay').innerHTML='';$('#qWait').textContent='Tagihan gagal dibuat. Coba lagi.';$('#qMeta').textContent=err;return;} // Midtrans menolak: jangan pura-pura lunas
@@ -1032,6 +1037,7 @@ $('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;let o=null,c
   payT=setTimeout(()=>{$('#qWait').textContent='Terdeteksi...';payT=setTimeout(()=>payDone(o),1200);},7000);
   $('#qrPay').onclick=()=>{clearTimeout(payT);payDone(o);};};
 $('#qCancel').onclick=payAbort;
+$('#qSbxUrl').onclick=async e=>{const el=e.currentTarget,u=el.dataset.u;try{await navigator.clipboard.writeText(u);el.textContent='Tersalin';setTimeout(()=>{el.textContent=u;},1500);}catch(err){}};
 $('#codeGo').onclick=async()=>{const code=$('#codeIn').value.trim().toUpperCase(),er=$('#codeErr');er.textContent='';
   try{const r=await fetch('api/orders/'+encodeURIComponent(code));if(!r.ok)throw 0;location.href='hasil.html?o='+code;}catch(e){er.textContent='Kode tidak ditemukan.';}};
 
