@@ -1012,4 +1012,6 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     print("wedb-api siap, ai=%s model=%s batas=%s bayar=%s" % (bool(KEY), MODEL, DAILY_LIMIT, PAYMENT_MODE), flush=True)
     threading.Thread(target=reconcile_loop, daemon=True).start()
+    # antrean listen bawaan socketserver cuma 5: saat ramai kernel membuang koneksi dan nginx menunggu detik-an
+    ThreadingHTTPServer.request_queue_size = 1024
     ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8000"))), H).serve_forever()
