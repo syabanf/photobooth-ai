@@ -64,7 +64,7 @@
   - **Midtrans QRIS**: tagihan QRIS lewat Midtrans Core API (`/v2/charge`, `payment_type=qris`). Pilih Sandbox untuk uji coba tanpa uang sungguhan, Production untuk menagih sungguhan.
 - Nilai bawaan datang dari `.env`: `PAYMENT_MODE=midtrans` plus `MIDTRANS_ENV`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_MERCHANT_ID`, `MIDTRANS_NOTIFY_URL`. Tombol Simpan di halaman pengaturan menimpanya lewat `data/payment.json` (mode 600). Tombol "Pakai bawaan .env" menghapus file itu dan kembali ke nilai `.env`.
 - Server key tidak pernah dikirim utuh ke browser. Server key sandbox harus diawali `SB-Mid-server-`, production `Mid-server-`. Tombol "Uji kunci" memastikan Midtrans menerima kuncinya.
-- Kiosk menanyakan `GET /api/orders/<kode>/status` tiap 3 detik selama QR tampil, dan server meneruskan pertanyaan itu ke Midtrans. Jadi kiosk di jaringan lokal tetap jalan tanpa webhook.
+- Kiosk menanyakan `GET /api/orders/<kode>/status` tiap 3 detik selama QR tampil, dan server meneruskan pertanyaan itu ke Midtrans. Jadi kiosk di jaringan lokal tetap jalan tanpa webhook. Server bertanya ke Midtrans paling sering sekali per 2 detik per pesanan, berapa pun tab kiosk yang terbuka.
 - Pemeriksa berkala: tiap menit server mengecek ke Midtrans semua pesanan yang masih menunggu (24 jam terakhir, paling banyak 20). Tamu yang membayar lalu browser kiosk tertutup tetap tercatat lunas, dan QR yang kedaluwarsa atau dibatalkan dari dashboard ikut tercatat.
 - Tagihan memuat `item_details` ("Foto 4R + softcopy") supaya terbaca di dashboard Midtrans. Harga item sama dengan `gross_amount`.
 - Pesanan baru lunas bila nominal dari Midtrans sama dengan total pesanan di server.
@@ -83,6 +83,7 @@
 - Batal: kiosk memanggil `POST /api/orders/<kode>/cancel` saat tamu menutup QR atau waktunya habis, dan server membatalkan tagihan di Midtrans. Bila Midtrans menjawab sudah dibayar, kiosk lanjut ke layar lunas. Menekan Bayar lagi juga membatalkan QR lama dulu.
 - Refund: tombol Refund di Dasbor operator (`POST /api/admin/orders/<kode>/refund`, PIN) meminta refund penuh. `refund_key` tetap per pesanan, jadi menekan dua kali tidak menarik dana dua kali. Pesanan berstatus `refunded` dan keluar dari rekap. Refund QRIS hanya untuk transaksi lunas: GoPay on-us 45 hari, ShopeePay on-us 365 hari, off-us 7 hari. Setelah refund Midtrans mengirim dua webhook (tanpa dan dengan `bank_confirmed_at`); keduanya diterima. Di sandbox Midtrans sering menolak dengan 414 (saldo merchant kurang).
 - Jejak: setiap tagihan, webhook, perubahan status, batal, dan refund tercatat di tabel `pay_events` (2000 terakhir, tanpa signature). Kartu "Jejak Midtrans" di `/pengaturan.html` menampilkan 50 terakhir (`GET /api/payment/events`, PIN).
+- Batas: nginx menerima paling banyak 20 permintaan per menit per IP (lonjakan 10) untuk `POST /api/orders`, `/charge`, dan `/pay`. Lewat dari itu dijawab 429 dengan pesan JSON. Di server produksi IP diambil dari header `CF-Connecting-IP` Cloudflare.
 - Endpoint: `POST /api/orders`, `GET /api/orders/<kode>`, `POST /api/orders/<kode>/charge`, `GET /api/orders/<kode>/status`, `POST /api/orders/<kode>/cancel`, `POST /api/orders/<kode>/pay` (hanya simulasi), `POST /api/payment/notify`, `POST /api/orders/<kode>/photos`, `GET /api/orders/<kode>/photo/<area>.jpg`.
 
 ## Rekap penjualan
@@ -110,6 +111,13 @@ Untuk satu komputer yang menjadi server di jaringan lokal kiosk. Kamera browser 
 4. Buka `https://<IP-server>/`.
 
 Kamera RTSP di server Mac: VM Colima tidak bisa menjangkau perangkat LAN lain, jadi `docker-compose.lan.yml` mematikan service `cam` dan agen kamera jalan langsung di Mac. Pasang sekali dengan `sh scripts/install-cam-agent.sh` (butuh `python3` dan `ffmpeg` dari Homebrew). Skrip itu menyalin `camera/agent.py`, `certs/ca.crt`, dan `CAMERA_TOKEN` ke `~/Library/Application Support/we-photobooth/` karena launchd tidak boleh membaca `~/Documents`, lalu memasang LaunchAgent yang menyala saat login dan hidup lagi bila mati. Jalankan ulang skrip itu setelah `agent.py`, token, atau CA berubah. Log: `~/Library/Logs/we-photobooth-cam.log`.
+
+Kapasitas (uji Desember 2026, Colima 6 CPU dan 8 GB, pembangkit beban di VM yang sama):
+- `nginx/nginx.conf` menaikkan batas nginx ke 16.384 koneksi per worker, dan `ulimits` di `docker-compose.yml` menaikkan batas file terbuka ke 65.536. Dengan batas bawaan (1024), nginx memutus koneksi mulai sekitar 1.900 pengguna serentak.
+- nginx memakai ulang koneksi ke api (`upstream api_up`, keepalive). Tanpa itu tiap permintaan membuka TCP baru, antrean api meluap 70 ribu kali, dan p95 api di 6.800 pengguna 745 ms. Dengan keepalive: 7 ms.
+- 10.000 koneksi serentak tercapai tanpa galat (506.856 permintaan). Di atas sekitar 7.500 pengguna api menjadi batas: satu proses Python, p95 naik ke 1 sampai 5 detik.
+- Hasil uji ikut naik turun dengan beban Mac. Saat Mac memakai swap, uji yang sama gagal 6,5%.
+- Lewat penerus port Colima `ssh`, koneksi di-reset mulai sekitar 700 sampai 1.000 koneksi serentak dan penerusnya tidak pulih sendiri (perbaikan: `colima restart`). Mac ini sekarang memakai `portForwarder: grpc`.
 
 QR softcopy di layar Cetak memakai alamat yang sama, jadi ponsel tamu juga harus berada di jaringan itu dan akan melihat peringatan sertifikat. Server produksi tidak memakai `docker-compose.lan.yml`.
 

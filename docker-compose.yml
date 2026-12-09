@@ -14,6 +14,7 @@ services:
       TZ: Asia/Jakarta
     volumes:
       - ./design:/usr/share/nginx/html:ro
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./data:/data
       - we-dusun-bambu-photobooth-data:/var/cache/nginx
@@ -22,6 +23,8 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    ulimits:
+      nofile: 65536
     depends_on:
       - api
     healthcheck:
@@ -34,6 +37,8 @@ services:
     image: python:3.12-alpine
     restart: unless-stopped
     command: ["python", "-u", "/app/server.py"]
+    ulimits:
+      nofile: 65536
     env_file: .env
     environment:
       TZ: Asia/Jakarta

@@ -81,6 +81,7 @@ LOCK = threading.Lock()
 CAM_DEFAULT = {"source": "kiosk", "rtsp_url": "", "transport": "tcp", "interval": 10, "mirror": False, "keep": 60}
 CAM_STATUS = {"state": "idle", "message": "", "at": 0, "last_frame": 0, "seen": 0}  # seen = agen terakhir bertanya
 PIN_FAILS = []
+LAST_SYNC = {}  # pay_ref -> waktu terakhir status ditanyakan ke Midtrans
 
 # harga contoh, sama dengan tabel di design/index.html
 PRICE_STEPS = [25000, 45000, 60000, 75000]
@@ -303,6 +304,13 @@ def mt_sync(row, cfg):
     """Tanyakan pesanan yang belum lunas ke Midtrans dan terapkan statusnya. Kembalikan baris terbaru."""
     if row["status"] == "paid" or not row["pay_ref"] or row["pay_state"] in DEAD_STATES:
         return row
+    t = time.time()
+    with LOCK:  # beberapa tab kiosk atau pemeriksa berkala: satu pertanyaan ke Midtrans per pesanan tiap 2 detik
+        if t - LAST_SYNC.get(row["pay_ref"], 0) < 2:
+            return row
+        LAST_SYNC[row["pay_ref"]] = t
+        if len(LAST_SYNC) > 500:
+            LAST_SYNC.clear()
     j = cfg["server_key"] and cfg["env"] == row["pay_env"] and mt_status(cfg, row["pay_ref"])
     if not j:
         return row
@@ -444,6 +452,7 @@ def db():
 
 
 with db() as _c:
+    _c.execute("PRAGMA journal_mode=WAL")  # pembaca tidak menunggu penulis; tersimpan di berkas, cukup sekali
     _c.execute(
         "CREATE TABLE IF NOT EXISTS orders ("
         "code TEXT PRIMARY KEY, created TEXT NOT NULL, status TEXT NOT NULL, total INTEGER NOT NULL,"
@@ -590,15 +599,21 @@ R_CANCEL = re.compile(r"^/api/orders/([A-Z2-9]{8})/cancel$")
 R_REFUND = re.compile(r"^/api/admin/orders/([A-Z2-9]{8})/refund$")
 R_PHOTOS = re.compile(r"^/api/orders/([A-Z2-9]{8})/photos$")
 R_PHOTO = re.compile(r"^/api/orders/([A-Z2-9]{8})/photo/([a-z0-9]+)\.jpg$")
+R_QUIET = re.compile(r"^/api/(health|camera|camera/agent|captures|orders/[A-Z2-9]{8}/status)/?$")
 R_CAP = re.compile(r"^/api/captures/(\d{13})\.jpg$")
 
 
 class H(BaseHTTPRequestHandler):
     server_version = "wedb-api/2"
+    protocol_version = "HTTP/1.1"  # nginx memakai ulang koneksi (upstream keepalive), tidak membuka TCP baru per permintaan
+    timeout = 120  # benang untuk koneksi yang menganggur ditutup; nginx sendiri melepasnya setelah 60 detik
+    disable_nagle_algorithm = True  # header dan badan terkirim terpisah: tanpa ini keep-alive tertahan delayed ACK 40 ms
 
     def send(self, code, obj):
         b = json.dumps(obj).encode()
         self.send_response(code)
+        if self.command != "GET":  # POST bisa dijawab sebelum badannya terbaca: jangan pakai ulang koneksinya
+            self.send_header("Connection", "close")
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(b)))
         self.send_header("Cache-Control", "no-store")
@@ -1004,6 +1019,12 @@ class H(BaseHTTPRequestHandler):
         with open(path, "wb") as f:
             f.write(out)
         self.send(200, {"image": "data:image/jpeg;base64," + base64.b64encode(out).decode(), "cached": False})
+
+    def log_request(self, code="-", size="-"):
+        # polling kiosk dan agen kamera yang berhasil tidak dicatat, supaya log 30 MB tidak habis dalam hitungan menit
+        if isinstance(code, int) and code < 400 and R_QUIET.match(self.path.split("?", 1)[0]):
+            return
+        super().log_request(code, size)
 
     def log_message(self, fmt, *args):
         print("%s %s" % (self.address_string(), fmt % args), flush=True)
