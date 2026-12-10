@@ -3,13 +3,14 @@
 Printer tersambung kabel USB ke satu komputer. Agen ini jalan di komputer itu: mengambil tugas dari
 antrean cetak backend (GET /api/print/next), mengunduh foto final pesanan, mengirimnya ke driver printer,
 lalu melaporkan hasilnya. Sistem operasi dikenali sendiri:
-  - macOS dan Linux: CUPS (lp, lpstat). Driver DNP untuk macOS, atau Gutenprint di Linux.
+  - macOS dan Linux: CUPS (lp, lpstat) dengan driver Gutenprint 5.3 (backend gutenprint53+usb) atau driver DNP.
+    Backend Gutenprint membaca printer lewat USB; agen meneruskan sisa kertas yang ia laporkan ke dashboard.
   - Windows: PowerShell + System.Drawing ke driver DNP Windows.
 Nama printer juga dicari sendiri (nama yang memuat DNP, RX1, atau DS-RX). PRINTER_NAME menimpanya.
 
   API_BASE=https://localhost CAMERA_TOKEN=... python3 agent.py
 
-Variabel lain: PRINTER_NAME, PRINT_OPTIONS (opsi lp tambahan, contoh "-o media=w288h432"),
+Variabel lain: PRINTER_NAME, PRINT_OPTIONS (opsi lp tambahan, contoh "-o StpLaminate=Matte"),
 SSL_CERT_FILE (CA server LAN), ALIVE_FILE. Hanya pustaka standar Python.
 """
 import json
@@ -20,6 +21,7 @@ import shlex
 import subprocess
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 
 API = os.environ.get("API_BASE", "https://localhost").rstrip("/")
@@ -70,7 +72,27 @@ def cups_state(name):
     if "disabled" in out.split("\n", 1)[0]:
         reason = " ".join(out.split("\n", 1)[1:]).strip().replace("\t", " ")
         return False, "antrean berhenti: " + (re.sub(r"\s+", " ", reason)[:200] or "periksa printer")
-    return True, ""
+    return True, cups_supply(name)
+
+
+def cups_supply(name):
+    """Sisa kertas yang dibaca backend Gutenprint dari printer, contoh "701 native prints remaining on 6x4 (PC) media"."""
+    try:
+        _, out = run(["ipptool", "-tv", "ipp://localhost/printers/" + urllib.parse.quote(name),
+                      "get-printer-attributes.test"], timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""  # ipptool tidak ada (paket cups-ipp-utils di Linux)
+    m = re.search(r"marker-message \(\w+\) = (.+)", out)
+    if not m:
+        return ""
+    n = re.match(r"(\d+) native prints remaining on (.+?) media", m.group(1).strip())
+    return "sisa %s lembar %s" % n.groups() if n else m.group(1).strip()[:120]
+
+
+def cups_media(name):
+    """Antrean Gutenprint untuk DS-RX1 memakai B7 (3.5x5) sebagai ukuran bawaan, jadi 4R harus diminta."""
+    _, out = run(["lpstat", "-v", name])
+    return ["-o", "PageSize=w288h432"] if "gutenprint" in out else []
 
 
 def cups_resume(name):
@@ -79,8 +101,8 @@ def cups_resume(name):
 
 
 def cups_print(name, path, title):
-    # ukuran kertas (4x6 / PC) diatur sekali di opsi bawaan antrean; fill = penuh tanpa tepi putih
-    code, out = run(["lp", "-d", name, "-t", title, "-o", "print-scaling=fill"] + OPTIONS + [path])
+    # fill = penuh tanpa tepi putih; driver DNP: ukuran 4x6 diatur di opsi bawaan antrean atau PRINT_OPTIONS
+    code, out = run(["lp", "-d", name, "-t", title, "-o", "print-scaling=fill"] + cups_media(name) + OPTIONS + [path])
     m = re.search(r"request id is (\S+)", out)
     if code or not m:
         return out or "lp gagal (kode %s)" % code

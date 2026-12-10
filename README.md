@@ -58,15 +58,17 @@
 - Tugas yang menunggu lebih dari 20 menit (printer mati, tamu sudah pergi) ditandai kedaluwarsa dan tidak dicetak otomatis. Kru bisa menekan "Cetak ulang" di dasbor operator.
 - Pita atau kertas habis: CUPS menghentikan antrean. Agen membatalkan job yang gagal (supaya tidak tercetak dobel setelah cetak ulang), melapor ke dasbor, dan mencoba `cupsenable` tiap menit. Setelah kru mengganti pita, antrean jalan lagi sendiri.
 - Pasang driver:
-  - macOS: driver DS-RX1HS dari situs DNP (dnpphoto.com, Support > Drivers). Colok USB, tambahkan printer di System Settings > Printers & Scanners, lalu atur ukuran kertas bawaan ke 4x6 (PC). Cek nama antreannya dengan `lpstat -e`.
-  - Linux: Gutenprint 5.3 ke atas sudah mendukung DS-RX1HS. Tambahkan lewat `http://localhost:631` dan pilih ukuran 4x6.
+  - macOS dan Linux (dipakai sekarang): Gutenprint 5.3 ke atas. macOS: pasang paket Gutenprint dari gimp-print.sourceforge.io, colok USB, tambahkan printer di System Settings > Printers & Scanners dengan driver "DNP DS-RX1HS - CUPS+Gutenprint". Linux: paket `printer-driver-gutenprint` dan `cups-ipp-utils`, tambahkan lewat `http://localhost:631`. Antrean memakai backend `gutenprint53+usb://dnp-dsrx1/<serial>`.
+  - Ukuran bawaan antrean Gutenprint untuk DS-RX1 adalah B7 (3.5x5). Agen mengenali antrean Gutenprint dan selalu meminta `PageSize=w288h432` (4x6), jadi bawaan itu tidak perlu diubah.
+  - Backend Gutenprint membaca printer lewat USB, termasuk sisa kertas ("701 native prints remaining on 6x4 (PC) media"). Agen mengambilnya dengan `ipptool` dan menampilkannya di dasbor operator, contoh "sisa 701 lembar 6x4 (PC)".
+  - Driver DNP resmi (macOS) tetap bisa dipakai: atur ukuran kertas bawaan antrean ke 4x6 (PC).
   - Windows: driver DS-RX1HS untuk Windows dari situs DNP, atur ukuran kertas bawaan ke 4x6 di Printing Preferences.
 - Pasang agen sebagai layanan yang menyala sendiri:
   - macOS dan Linux: `sh scripts/install-print-agent.sh` (LaunchAgent atau systemd --user). Bila server ada di komputer lain: `API_BASE=https://<ip-server> sh scripts/install-print-agent.sh`. Log macOS: `~/Library/Logs/we-photobooth-print.log`.
   - Windows: `powershell -ExecutionPolicy Bypass -File scripts\install-print-agent.ps1 -ApiBase https://<ip-server>`. Butuh Python 3 dari python.org. Log: `%LOCALAPPDATA%\we-photobooth\print-agent.log`.
 - Opsi cetak tambahan untuk `lp` lewat `PRINT_OPTIONS` (contoh `-o media=w288h432`). Bawaan: `-o print-scaling=fill`, foto 3:2 memenuhi kertas tanpa tepi putih.
 - Status printer, jumlah tercetak 24 jam terakhir, antrean, dan galat terakhir tampil di dasbor operator.
-- Uji agen tanpa printer: taruh skrip tiruan `lp`, `lpstat`, `cancel`, `cupsenable` di depan PATH. Agen hanya memanggil empat perintah itu.
+- Uji agen tanpa printer: taruh skrip tiruan `lp`, `lpstat`, `cancel`, `cupsenable` di depan PATH. Agen hanya memanggil perintah itu, ditambah `ipptool` untuk sisa kertas (boleh tidak ada).
 
 ## Backend AI (OpenAI)
 - Service `api` (`api/server.py`, Python pustaka standar, tanpa build) melayani `/api/health` dan `/api/blend` di belakang nginx.

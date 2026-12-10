@@ -158,7 +158,7 @@ const METHOD={midtrans:'Midtrans QRIS','midtrans-sandbox':'Midtrans sandbox',sim
 const printLine=p=>{const c=p.counts||{},n=(c.queued||0)+(c.printing||0),bad=(c.error||0)+(c.expired||0);
   if(!p.alive)return['err','Printer','Agen printer tidak berjalan'+(n?`, ${n} foto menunggu`:'')];
   if(p.state==='error')return['err','Printer '+p.printer,p.message||'Printer bermasalah'];
-  return[bad?'warn':'ok','Printer '+p.printer,`${c.done||0} foto tercetak 24 jam terakhir`+(n?`, ${n} dalam antrean`:'')+(bad?`, ${bad} gagal (terakhir ${p.last_error?p.last_error.code:'-'})`:'')];};
+  return[bad?'warn':'ok','Printer '+p.printer,`${c.done||0} foto tercetak 24 jam terakhir`+(n?`, ${n} dalam antrean`:'')+(bad?`, ${bad} gagal (terakhir ${p.last_error?p.last_error.code:'-'})`:'')+(p.message?`. ${p.message}`:'')];};
 const payLine=p=>!p||p.mode!=='midtrans'?['warn','Pembayaran QRIS','Mode simulasi, belum menagih uang']:!p.ready?['err','Pembayaran QRIS','Midtrans dipilih tetapi server key kosong']:p.env==='sandbox'?['warn','Pembayaran QRIS','Midtrans sandbox: uji coba, tanpa uang sungguhan']:['ok','Pembayaran QRIS','Midtrans production aktif'];
 function render(d){const t=d.today,s=d.system,cam=s.camera;
   $('#kRev').textContent=rp(t.revenue);$('#kRevSub').textContent='total sejak awal '+rp(d.all_time.revenue);
