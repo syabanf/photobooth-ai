@@ -7,8 +7,9 @@ AI penyatu foto (OpenAI):
   POST /api/blend                      {"area":"danau","image":"data:image/jpeg;base64,..."}
 
 Pesanan:
-  POST /api/orders                     {"areas":["danau","api"],"contact":"08..","frame":false}
-                                       areas [] = bayar dulu: harga 1 foto, area tercatat saat foto pertama diunggah
+  POST /api/orders                     {"areas":["danau","api"],"contact":"08..","frame":false,"print":true}
+                                       areas [] = bayar dulu: area tercatat saat foto pertama diunggah,
+                                       harga PRICE_PRINT (cetak 4R + softcopy) atau PRICE_SOFT bila "print":false
   GET  /api/orders/<kode>              status, total, daftar foto
   POST /api/orders/<kode>/charge       buat tagihan: QRIS Midtrans, atau {"provider":"simulasi"}
   GET  /api/orders/<kode>/status       status bayar; pesanan Midtrans yang masih menunggu dicek ke Midtrans
@@ -35,6 +36,13 @@ Kamera antrean lewat RTSP (browser tidak bisa membuka RTSP, jadi camera/agent.py
   POST /api/captures                   (header X-Camera-Token) badan = JPEG satu frame
   GET  /api/captures                   daftar frame terbaru
   GET  /api/captures/<id>.jpg
+
+Printer foto (printer/agent.py di komputer yang tersambung kabel USB ke printer, token sama dengan agen kamera):
+  GET  /api/print/next                 (header X-Camera-Token) ambil satu tugas cetak, {"job": null} bila kosong
+  POST /api/print/status               (header X-Camera-Token) {"state":"ok|error","printer":"..","message":".."}
+  POST /api/print/<id>                 (header X-Camera-Token) {"ok":true} atau {"ok":false,"message":".."}
+  GET  /api/orders/<kode>/print        status cetak untuk layar Cetak
+  POST /api/admin/orders/<kode>/print  (header X-Admin-Pin) cetak ulang foto pesanan
 
 Data: SQLite di /data/photobooth.db, foto pesanan di /data/orders/<kode>/<area>.jpg,
 cache AI di /data/ai/<sha256>.jpg, hitungan AI harian di /data/ai/count-YYYYMMDD.txt,
@@ -82,8 +90,14 @@ CAM_DEFAULT = {"source": "kiosk", "rtsp_url": "", "transport": "tcp", "interval"
 CAM_STATUS = {"state": "idle", "message": "", "at": 0, "last_frame": 0, "seen": 0}  # seen = agen terakhir bertanya
 PIN_FAILS = []
 LAST_SYNC = {}  # pay_ref -> waktu terakhir status ditanyakan ke Midtrans
+PRINT_STATUS = {"state": "idle", "message": "", "printer": "", "os": "", "seen": 0}  # laporan agen printer
+PRINT_MAX_AGE = 20 * 60  # tugas yang menunggu lebih lama (printer mati, tamu sudah pergi) tidak dicetak otomatis
+PRINT_STUCK = 10 * 60  # tugas "printing" tanpa laporan selama ini dianggap gagal
 
-# harga contoh, sama dengan tabel di design/index.html
+# pesanan bayar dulu (satu foto): cetak 4R + softcopy, atau softcopy saja. Kiosk membaca keduanya dari /api/health.
+PRICE_PRINT = int(os.environ.get("PRICE_PRINT") or 25000)
+PRICE_SOFT = int(os.environ.get("PRICE_SOFT") or 15000)
+# harga contoh untuk pesanan beberapa area sekaligus
 PRICE_STEPS = [25000, 45000, 60000, 75000]
 PRICE_EXTRA = 15000
 FRAME_PRICE = 25000
@@ -437,11 +451,12 @@ def sales(frm, to):
 
 
 def sales_csv(frm, to):
-    out = ["kode,dibuat,dibayar,status,metode,area,jumlah_foto,bingkai,total"]
+    out = ["kode,dibuat,dibayar,status,metode,area,jumlah_foto,cetak,bingkai,total"]
     for r in sales_rows(frm, to):
         picked = json.loads(r["areas"])
         out.append(",".join([r["code"], r["created"], r["paid_at"] or "", r["status"], method_key(r),
-                             '"%s"' % " ".join(picked), str(len(picked)), "ya" if r["frame"] else "tidak", str(r["total"])]))
+                             '"%s"' % " ".join(picked), str(len(picked)), "ya" if r["with_print"] else "tidak",
+                             "ya" if r["frame"] else "tidak", str(r["total"])]))
     return ("﻿" + "\r\n".join(out) + "\r\n").encode("utf-8")  # BOM supaya Excel membaca UTF-8
 
 
@@ -464,10 +479,17 @@ with db() as _c:
     for _col in ("pay_ref", "pay_env", "pay_state", "pay_qr", "pay_expiry"):
         if _col not in _have:
             _c.execute("ALTER TABLE orders ADD COLUMN %s TEXT" % _col)
+    if "with_print" not in _have:  # 0 = softcopy saja, tidak masuk antrean cetak
+        _c.execute("ALTER TABLE orders ADD COLUMN with_print INTEGER NOT NULL DEFAULT 1")
     _c.execute("CREATE INDEX IF NOT EXISTS orders_pay_ref ON orders(pay_ref)")
     # jejak setiap pertukaran dengan Midtrans, untuk menelusuri webhook yang gagal atau datang tidak berurutan
     _c.execute("CREATE TABLE IF NOT EXISTS pay_events (id INTEGER PRIMARY KEY, at TEXT NOT NULL, ref TEXT,"
                " source TEXT NOT NULL, state TEXT, code TEXT, body TEXT)")
+    # antrean cetak: queued -> printing -> done / error / expired. Cetak ulang = baris baru.
+    _c.execute("CREATE TABLE IF NOT EXISTS prints (id INTEGER PRIMARY KEY, code TEXT NOT NULL, area TEXT NOT NULL,"
+               " state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, message TEXT)")
+    _c.execute("CREATE INDEX IF NOT EXISTS prints_state ON prints(state, id)")
+    _c.execute("CREATE INDEX IF NOT EXISTS prints_code ON prints(code)")
 
 
 def now():
@@ -547,6 +569,52 @@ def call_openai(jpeg, area):
     return base64.b64decode(out["data"][0]["b64_json"])
 
 
+# ---------- printer ----------
+def print_alive():
+    # agen bertanya tiap 3 detik; diam lebih dari 20 detik berarti agen mati
+    return time.time() - PRINT_STATUS["seen"] < 20
+
+
+def print_queue(c, code, area):
+    t = time.time()
+    c.execute("INSERT INTO prints(code, area, state, created, updated) VALUES(?,?,'queued',?,?)", (code, area, t, t))
+
+
+def print_claim():
+    """Rapikan tugas lama, lalu ambil tugas tertua yang menunggu dan tandai sedang dicetak."""
+    t = time.time()
+    with LOCK, db() as c:
+        c.execute("UPDATE prints SET state='expired', updated=?, message='terlalu lama menunggu printer'"
+                  " WHERE state='queued' AND created<?", (t, t - PRINT_MAX_AGE))
+        c.execute("UPDATE prints SET state='error', updated=?, message='agen printer tidak melapor'"
+                  " WHERE state='printing' AND updated<?", (t, t - PRINT_STUCK))
+        row = c.execute("SELECT * FROM prints WHERE state='queued' ORDER BY id LIMIT 1").fetchone()
+        if not row:
+            return None
+        c.execute("UPDATE prints SET state='printing', updated=? WHERE id=?", (t, row["id"]))
+    return {"id": row["id"], "code": row["code"], "area": row["area"],
+            "url": "/api/orders/%s/photo/%s.jpg" % (row["code"], row["area"])}
+
+
+def print_json(code):
+    """Status cetak terakhir pesanan, posisinya di antrean, dan apakah printer siap."""
+    with db() as c:
+        row = c.execute("SELECT * FROM prints WHERE code=? ORDER BY id DESC LIMIT 1", (code,)).fetchone()
+        ahead = c.execute("SELECT COUNT(*) FROM prints WHERE state IN ('queued','printing') AND id<?",
+                          (row["id"],)).fetchone()[0] if row and row["state"] == "queued" else 0
+    return {"state": row["state"] if row else "none", "message": (row["message"] or "") if row else "",
+            "ahead": ahead, "printer": print_alive() and PRINT_STATUS["state"] == "ok"}
+
+
+def print_summary():
+    with db() as c:
+        counts = dict(c.execute("SELECT state, COUNT(*) FROM prints WHERE created>? GROUP BY state",
+                                (time.time() - 86400,)).fetchall())
+        last = c.execute("SELECT code, message FROM prints WHERE state='error' ORDER BY id DESC LIMIT 1").fetchone()
+    s = {k: v for k, v in PRINT_STATUS.items() if k != "seen"}
+    return dict(s, alive=print_alive(), counts=counts, last_error=dict(last) if last else None)
+
+
 def order_json(row):
     code = row["code"]
     paid = row["status"] == "paid"
@@ -558,7 +626,7 @@ def order_json(row):
     return {
         "code": code, "status": row["status"], "total": row["total"], "areas": json.loads(row["areas"]),
         "frame": bool(row["frame"]), "created": row["created"], "paid_at": row["paid_at"],
-        "pay_method": row["pay_method"], "pay_state": row["pay_state"], "photos": photos,
+        "pay_method": row["pay_method"], "pay_state": row["pay_state"], "photos": photos, "print": bool(row["with_print"]),
     }
 
 
@@ -582,12 +650,12 @@ def admin_summary():
         "all_time": {"paid": total_paid[0], "revenue": total_paid[1]},
         "hours": hours,
         "orders": [{"code": r["code"], "created": r["created"], "status": r["status"], "total": r["total"],
-                    "areas": json.loads(r["areas"]), "frame": bool(r["frame"]), "contact": bool(r["contact"]),
+                    "areas": json.loads(r["areas"]), "frame": bool(r["frame"]), "contact": bool(r["contact"]), "print": bool(r["with_print"]),
                     "method": method_key(r), "pay_state": r["pay_state"],
                     "qr_url": r["pay_qr"] if r["pay_env"] == "sandbox" and r["status"] != "paid" else ""} for r in rows[:25]],
         "system": {"camera": dict(cam_status(), source=cfg["source"]), "ai": {"on": bool(KEY), "used": used(), "limit": DAILY_LIMIT},
                    "payment": {"mode": pay["mode"], "env": pay["env"], "ready": bool(pay["server_key"])},
-                   "captures": len(cap_list(10000))},
+                   "captures": len(cap_list(10000)), "printer": print_summary()},
     }
 
 
@@ -599,8 +667,11 @@ R_CANCEL = re.compile(r"^/api/orders/([A-Z2-9]{8})/cancel$")
 R_REFUND = re.compile(r"^/api/admin/orders/([A-Z2-9]{8})/refund$")
 R_PHOTOS = re.compile(r"^/api/orders/([A-Z2-9]{8})/photos$")
 R_PHOTO = re.compile(r"^/api/orders/([A-Z2-9]{8})/photo/([a-z0-9]+)\.jpg$")
-R_QUIET = re.compile(r"^/api/(health|camera|camera/agent|captures|orders/[A-Z2-9]{8}/status)/?$")
+R_QUIET = re.compile(r"^/api/(health|camera|camera/agent|captures|print/next|print/status|orders/[A-Z2-9]{8}/(status|print))/?$")
 R_CAP = re.compile(r"^/api/captures/(\d{13})\.jpg$")
+R_PRINT = re.compile(r"^/api/orders/([A-Z2-9]{8})/print$")
+R_PRINT_DONE = re.compile(r"^/api/print/(\d+)$")
+R_REPRINT = re.compile(r"^/api/admin/orders/([A-Z2-9]{8})/print$")
 
 
 class H(BaseHTTPRequestHandler):
@@ -683,7 +754,8 @@ class H(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0].rstrip("/")
         if path == "/api/health":
             return self.send(200, {"ok": True, "ai": bool(KEY), "used": used(), "limit": DAILY_LIMIT,
-                                   "model": MODEL, "payment": pay_load()["mode"]})
+                                   "model": MODEL, "payment": pay_load()["mode"],
+                                   "prices": {"print": PRICE_PRINT, "soft": PRICE_SOFT}})
         if path == "/api/camera":
             cfg = cam_load()
             return self.send(200, dict(cam_status(), source=cfg["source"], interval=cfg["interval"]))
@@ -728,6 +800,14 @@ class H(BaseHTTPRequestHandler):
                 return
             CAM_STATUS["seen"] = time.time()
             return self.send(200, cam_load())
+        if path == "/api/print/next":
+            if not self.agent():
+                return
+            PRINT_STATUS["seen"] = time.time()
+            return self.send(200, {"job": print_claim()})
+        m = R_PRINT.match(path)
+        if m:
+            return self.send(200, print_json(m.group(1))) if self.get_order(m.group(1)) else self.send(404, {"error": "pesanan tidak ditemukan"})
         if path == "/api/captures":
             return self.send(200, {"items": [{"id": i, "t": int(i) // 1000} for i in cap_list()]})
         m = R_CAP.match(path)
@@ -789,6 +869,26 @@ class H(BaseHTTPRequestHandler):
             if state in ("idle", "connecting", "ok", "error"):
                 CAM_STATUS.update(state=state, message=str(req.get("message", ""))[:300], at=time.time())
             return self.send(200, {"ok": True})
+        if path == "/api/print/status":
+            if not self.agent():
+                return
+            if req.get("state") in ("ok", "error"):
+                PRINT_STATUS.update(state=req["state"], message=str(req.get("message", ""))[:300],
+                                    printer=str(req.get("printer", ""))[:120], os=str(req.get("os", ""))[:40])
+            PRINT_STATUS["seen"] = time.time()
+            return self.send(200, {"ok": True})
+        m = R_PRINT_DONE.match(path)
+        if m:
+            if not self.agent():
+                return
+            ok = bool(req.get("ok"))
+            with db() as c:
+                c.execute("UPDATE prints SET state=?, updated=?, message=? WHERE id=? AND state='printing'",
+                          ("done" if ok else "error", time.time(), "" if ok else str(req.get("message", ""))[:300], int(m.group(1))))
+            return self.send(200, {"ok": True})
+        m = R_REPRINT.match(path)
+        if m:
+            return self.reprint(m.group(1)) if self.admin() else None
         if path == "/api/payment/notify":
             return self.notify(req)
         if path == "/api/payment/settings":
@@ -835,11 +935,13 @@ class H(BaseHTTPRequestHandler):
         if not isinstance(picked, list) or len(set(picked)) != len(picked) or any(a not in valid for a in picked):
             return self.send(400, {"error": "daftar area tidak sah"})
         frame = bool(req.get("frame"))
+        printed = req.get("print", True) is not False
         contact = str(req.get("contact") or "")[:120]
+        total = price(len(picked), frame) if picked else (PRICE_PRINT if printed else PRICE_SOFT)
         code = new_code()
         with db() as c:
-            c.execute("INSERT INTO orders(code,created,status,total,areas,contact,frame) VALUES(?,?,?,?,?,?,?)",
-                      (code, now(), "pending", price(max(1, len(picked)), frame), json.dumps(picked), contact, int(frame)))
+            c.execute("INSERT INTO orders(code,created,status,total,areas,contact,frame,with_print) VALUES(?,?,?,?,?,?,?,?)",
+                      (code, now(), "pending", total, json.dumps(picked), contact, int(frame), int(printed)))
         self.send(201, order_json(self.get_order(code)))
 
     def pay(self, code, req):
@@ -987,7 +1089,22 @@ class H(BaseHTTPRequestHandler):
         os.makedirs(os.path.join(ORDER_DIR, code), exist_ok=True)
         with open(os.path.join(ORDER_DIR, code, area + ".jpg"), "wb") as f:
             f.write(jpeg)
+        with LOCK, db() as c:  # kiosk bisa mengunggah ulang foto yang sama: cetak sekali saja
+            if row["with_print"] and not c.execute("SELECT 1 FROM prints WHERE code=? AND area=?", (code, area)).fetchone():
+                print_queue(c, code, area)
         self.send(200, order_json(self.get_order(code)))
+
+    def reprint(self, code):
+        row = self.get_order(code)
+        if not row or row["status"] != "paid":
+            return self.send(404, {"error": "pesanan lunas tidak ditemukan"})
+        picked = [a for a in json.loads(row["areas"]) if os.path.exists(os.path.join(ORDER_DIR, code, a + ".jpg"))]
+        if not picked:
+            return self.send(409, {"error": "pesanan belum punya foto"})
+        with LOCK, db() as c:
+            for a in picked:
+                print_queue(c, code, a)
+        self.send(200, print_json(code))
 
     def blend(self, req):
         if not KEY:

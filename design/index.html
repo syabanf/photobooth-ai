@@ -499,6 +499,17 @@ body.mobile .codein input{width:300px;height:52px}
 .eyebrow .ic{width:15px;height:15px}
 .sum .rowl span{display:inline-flex;align-items:center;gap:6px}
 .sum .rowl .ic{width:16px;height:16px;color:var(--mute)}
+.opts{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.opt{display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;border:2px solid var(--line);border-radius:18px;background:#fff}
+.opt>.ic{width:28px;height:28px;flex:none;color:var(--mute)}
+.opt span{flex:1;display:flex;flex-direction:column;gap:2px}
+.opt b{font-size:17px}
+.sum .opt small{font-size:13px;color:var(--mute);margin:0;text-align:left}
+.opt em{font-style:normal;font-weight:700;font-size:17px;white-space:nowrap}
+.opt.on{border-color:var(--copper);background:#FFF6F5}
+.opt.on>.ic,.opt.on em{color:var(--copper)}
+body.mobile .opt{padding:10px 12px;gap:10px}
+body.mobile .opt b,body.mobile .opt em{font-size:15px}
 .field label .ic,.paym .ic{width:18px;height:18px;color:var(--navy)}
 .field label,.paym small{display:flex;align-items:center;gap:8px}
 .modal .seal .ic{width:36px;height:36px;stroke-width:3}
@@ -591,7 +602,8 @@ body.mobile .btn.sq{width:52px}
       <img class="showmas" src="img/brand/mounty.png" alt="">
     </div>
     <div class="box sum">
-      <span class="eyebrow"><i data-ic="receipt"></i>Ringkasan</span>
+      <span class="eyebrow"><i data-ic="receipt"></i>Pilih hasil</span>
+      <div class="opts" id="opts"></div>
       <div id="sumLines"></div>
       <div class="rowl tot"><span>Total</span><b id="sumTot"></b></div>
       <div class="field"><label><i data-ic="chat"></i>Softcopy ke</label><input id="contact" placeholder="WhatsApp / email"></div>
@@ -673,7 +685,8 @@ const AREAS=[
  {id:'malam',name:'Seluncur Malam',grade:'contrast(1.06) saturate(1.1)'},
 ];
 /* harga: 1 foto 25rb, 2 = 45rb, 3 = 60rb, 4 = 75rb, tiap foto berikutnya +15rb */
-const PRICE=25000; // satu foto + softcopy, dibayar sebelum memilih foto. Harus sama dengan PRICE_STEPS[0] di api/server.py
+/* dua pilihan, dibayar sebelum memilih foto. Nilai pasti dari /api/health (PRICE_PRINT, PRICE_SOFT di .env) */
+const PRICES={print:25000,soft:15000};
 const areaOf=id=>AREAS.find(a=>a.id===id);
 
 /* ---------- foto ---------- */
@@ -770,7 +783,7 @@ function qrReal(el,text){const q=qrcode(0,'M');q.addData(text);q.make();const n=
 /* ---------- AI generatif lewat backend (/api/blend) ----------
    Server memegang kunci OpenAI dan prompt. Tanpa kunci, AI.on tetap false dan halaman memakai hasil compose(). */
 const AI={on:false,done:new Map(),job:new Map(),fail:new Set(),err:''};
-fetch('api/health').then(r=>r.json()).then(j=>{AI.on=!!j.ai;}).catch(()=>{});
+fetch('api/health').then(r=>r.json()).then(j=>{AI.on=!!j.ai;if(j.prices){Object.assign(PRICES,j.prices);rYes();}}).catch(()=>{});
 function aiBlend(c,a){const k=c.id+'|'+a.id;if(!AI.on)return Promise.resolve(null);
   if(!AI.job.has(k))AI.job.set(k,compose(c,a,0,true)
     .then(d=>fetch('api/blend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({area:a.id,image:d})}))
@@ -788,7 +801,7 @@ function qr(el,seed){let s=seed,h='<rect width="25" height="25" fill="#fff"/>';c
 let capId=0;
 /* foto contoh untuk mode demo: tiga orang, masing-masing juga versi cermin */
 const demoCaps=()=>[['p10',0],['p7',0],['p11',0],['p4',0],['p1',0],['p5',0],['p2',0],['p6',0],['p3',0],['p4',1],['p2',1],['p5',1],['p1',1]].map(([n,flip],i)=>reg({id:++capId,cut:`img/demo/${n}.png`,flip,t:Date.now()-(i*95+20)*1000}));
-const S={caps:demoCaps(),cap:null,view:'danau',pick:['danau'],paid:false,order:null,done:false};
+const S={caps:demoCaps(),cap:null,view:'danau',pick:['danau'],paid:false,order:null,done:false,mode:'print'}; // mode: print = cetak 4R + softcopy, soft = softcopy saja
 const IDLE=480;
 let left=IDLE,runId=0,progT=null,heroI=0,capT=null,spotT=null,spotId=0,holdUntil=0,wallAt=0;
 
@@ -927,15 +940,16 @@ let magicT=null,magicI=0,picking=false;
 function magic(on){const el=$('#ai');if(on===el.classList.contains('on'))return;el.classList.toggle('on',on);clearInterval(magicT);
   if(on){magicI=0;$('#aiTxt').textContent=MAGIC[0];magicT=setInterval(()=>{$('#aiTxt').textContent=MAGIC[++magicI%MAGIC.length];},2200);}}
 /* layar bayar tampil sebelum foto dipilih: contoh tiga latar, satu foto 4R + softcopy */
-function rBayar(){
-  $('#orderName').innerHTML=`${ic('printer')}1 foto + softcopy`;
+const MODES={print:['printer','Cetak 4R + softcopy','Foto keluar dari printer, file lewat QR'],soft:['qr','Softcopy saja','Pindai QR, simpan foto di ponsel']};
+function rBayar(){const pr=S.mode==='print',price=PRICES[S.mode];
+  $('#orderName').innerHTML=`${ic(MODES[S.mode][0])}${pr?'1 foto + softcopy':'1 foto softcopy'}`;
+  $('#opts').innerHTML=Object.entries(MODES).map(([k,[i,t,d]])=>`<button class="opt${k===S.mode?' on':''}" data-mode="${k}">${ic(i)}<span><b>${t}</b><small>${d}</small></span><em>${rp(PRICES[k])}</em></button>`).join('');
   const pk=$('#picked');pk.className='picked n3';
   pk.innerHTML=AREAS.slice(0,3).map((a,i)=>`<div class="frame" style="--r:${[-2,2.5,-1.5][i]}deg"><div class="ph"><img class="bgi" src="img/${a.id}.jpg" alt=""></div>${CAPTION(a)}</div>`).join('');
-  $('#sumLines').innerHTML=`<div class="rowl item"><span>${ic('pin')}1 latar pilihan</span><span>${ic('printer')}4R</span></div>`+
-    `<div class="rowl"><span>${ic('image')}1 foto + ${ic('download')}softcopy</span><span>${rp(PRICE)}</span></div>`;
-  $('#sumTot').textContent=rp(PRICE);}
+  $('#sumLines').innerHTML=`<div class="rowl item"><span>${ic('pin')}1 latar pilihan</span><span>${pr?ic('printer')+'4R':ic('download')+'JPG'}</span></div>`;
+  $('#sumTot').textContent=rp(price);}
 /* "Ini kami!" baru bisa dipakai setelah lunas; sebelum itu tombolnya membuka layar bayar */
-function rYes(){$('#spotYes').innerHTML=S.paid?ic('check')+'Ini kami!':ic('wallet')+`<span class="ys">Bayar<small>${rp(PRICE)}</small></span>`;}
+function rYes(){$('#spotYes').innerHTML=S.paid?ic('check')+'Ini kami!':ic('wallet')+`<span class="ys">Bayar<small>mulai ${rp(Math.min(PRICES.print,PRICES.soft))}</small></span>`;}
 const needCap=()=>{if(!S.cap){S.cap=S.caps[0]||demoCaps()[0];S.pick=['danau'];S.view='danau';}if(!S.pick.length)S.pick=['danau'];};
 
 /* ---------- navigasi ---------- */
@@ -949,7 +963,7 @@ function go(id){
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
   left=IDLE;$('#idle').classList.remove('on');
   /* sesi yang sudah lunas tetap hidup sampai fotonya dicetak, juga saat waktu diam habis, supaya bayaran tamu tidak hilang */
-  if(id==='cari'){if(!S.paid||S.done)Object.assign(S,{paid:false,order:null,done:false});Object.assign(S,{cap:null,pick:['danau'],view:'danau'});rYes();holdUntil=0;spotT=setInterval(()=>{if(Date.now()>holdUntil)stepSpot(1,true);},3500);
+  if(id==='cari'){if(!S.paid||S.done)Object.assign(S,{paid:false,order:null,done:false,mode:'print'});Object.assign(S,{cap:null,pick:['danau'],view:'danau'});rYes();holdUntil=0;spotT=setInterval(()=>{if(Date.now()>holdUntil)stepSpot(1,true);},3500);
     if(CAM.state==='on'){rCaps();capT=setInterval(camTick,CAM.every);}
     else{CAM.state='loading';rCaps();camStart().then(ok=>{if(run!==runId){if(ok)camStop();return;}
       CAM.state=ok?'on':'demo';if(ok){capT=setInterval(camTick,CAM.every);setTimeout(camTick,1200);}else if(!S.caps.length)S.caps=demoCaps();rCaps();});}}
@@ -963,19 +977,34 @@ function go(id){
     Promise.all(picks.map(p=>aiBlend(cap,areaOf(p)))).then(async()=>{
       $$('#stack img[data-comp]').forEach(im=>{const [cid,aid]=im.dataset.comp.split('|'),u=AI.done.get(cid+'|'+aid);if(u)im.src=u;});
       if(ord)for(const p of picks){try{await api(`orders/${ord.code}/photos`,{area:p,image:AI.done.get(cap.id+'|'+p)||await compose(cap,areaOf(p))});}catch(e){}}});
-    qrReal($('#qrSoft'),location.origin+(ord?'/hasil.html?o='+ord.code:'/'));$('#softCode').textContent=ord?'Kode '+ord.code:'';let p=0;$('#prog').style.width='0';$('#doneT').innerHTML=`${ic('printer')}Yeay! ${list.length} foto dicetak`;
-    /* cetak (animasi): menyiapkan -> foto 1..N -> selesai, lalu kembali sendiri ke halaman depan */
-    const N=list.length,fin=$('#cetak [data-go="cari"] span');fin.textContent='Selesai';$('#doneE').textContent='Menyiapkan';
-    progT=setInterval(()=>{p+=2;$('#prog').style.width=Math.min(p,100)+'%';
-      if(p>=14&&p<100)$('#doneE').textContent=`Mencetak ${Math.min(N,1+Math.floor((p-14)/86*N))}/${N}`;
-      if(p>=100){clearInterval(progT);$('#doneE').textContent='Selesai';$('#doneT').innerHTML=`${ic('down')}Ambil di laci bawah`;
-        let s=60;fin.textContent=`Selesai (${s})`;progT=setInterval(()=>{s--;fin.textContent=`Selesai (${s})`;if(s<=0)go('cari');},1000);}},200);}
+    qrReal($('#qrSoft'),location.origin+(ord?'/hasil.html?o='+ord.code:'/'));$('#softCode').textContent=ord?'Kode '+ord.code:'';
+    const pr=!ord||ord.print!==false,N=list.length,fin=$('#cetak [data-go="cari"] span'),E=t=>{$('#doneE').textContent=t;},T=h=>{$('#doneT').innerHTML=h;};
+    let p=0,live=false,known=false,st='none';fin.textContent='Selesai';$('#prog').style.width='0';E('Menyiapkan');
+    T(pr?`${ic('printer')}Yeay! ${N} foto 4R untuk kalian`:`${ic('download')}Softcopy disiapkan`);
+    /* printer tersambung: layar mengikuti antrean cetak di server. Printer mati: foto tetap antre 20 menit, tamu diminta ke kru.
+       Softcopy saja, atau server tidak menjawab: animasi 10 detik */
+    const end=(h,e)=>{clearInterval(progT);$('#prog').style.width='100%';E(e);T(h);
+      let s=60;fin.textContent=`Selesai (${s})`;progT=setInterval(()=>{s--;fin.textContent=`Selesai (${s})`;if(s<=0)go('cari');},1000);};
+    const poll=async()=>{if(run!==runId)return;try{const r=await (await fetch(`api/orders/${ord.code}/print`,{cache:'no-store'})).json();if(run!==runId)return;known=true;live=r.printer||r.state==='printing';st=r.state;
+        if(st==='done')return end(`${ic('down')}Ambil di laci bawah`,'Selesai');
+        if(st==='error'||st==='expired')return end(`${ic('help')}Printer bermasalah. Tunjukkan kode ${ord.code} ke kru WE`,'Belum tercetak');
+        if(live&&st==='queued')E(r.ahead?`Antre, ${r.ahead} foto sebelum kalian`:'Mengirim ke printer');
+        if(live&&st==='printing')E('Mencetak');}catch(e){}
+      setTimeout(poll,2000);};
+    const run=runId;if(pr&&ord)poll();
+    progT=setInterval(()=>{p+=2;
+      if(live){$('#prog').style.width=Math.min(p,92)+'%'; // menunggu laporan printer; foto tak kunjung masuk antrean dalam 3 menit = gagal
+        if(p>=1800&&st==='none')end(`${ic('help')}Foto belum terkirim ke printer. Tunjukkan kode ${ord.code} ke kru WE`,'Belum tercetak');return;}
+      $('#prog').style.width=Math.min(p,100)+'%';
+      if(pr&&p>=14&&p<100)E(known?'Menunggu printer':`Mencetak ${Math.min(N,1+Math.floor((p-14)/86*N))}/${N}`);
+      if(p>=100)end(!pr?`${ic('qr')}Pindai QR untuk unduh foto`:known?`${ic('help')}Printer belum siap. Tunjukkan kode ${ord.code} ke kru WE`:`${ic('down')}Ambil di laci bawah`,known?'Belum tercetak':'Selesai');},200);}
 }
 /* animasi "AI bekerja" saat foto dipilih (simulasi; lihat catatan di README) */
 async function pickCap(c){if(!c)return;S.cap=c;S.view='danau';S.pick=['danau'];picking=true;go('area');const run=runId;
   await Promise.all([Promise.all(AREAS.map(a=>compose(c,a))).catch(()=>{}),new Promise(r=>setTimeout(r,2400))]);
   picking=false;if(run===runId)rArea();}
 document.addEventListener('click',e=>{
+  const m=e.target.closest('[data-mode]');if(m){S.mode=m.dataset.mode;rBayar();return;}
   const t=e.target.closest('[data-wall],[data-lb],[data-zoom],[data-go],[data-cap],[data-view],[data-spot]');if(!t)return;const d=t.dataset;
   if(d.lb){if(d.lb==='x')lbShow(false);else zoom(S.pick[(S.pick.indexOf(lbArea)+(+d.lb)+S.pick.length)%S.pick.length]);return;}
   if(d.zoom){zoom(d.zoom);return;}
@@ -1017,9 +1046,9 @@ async function payDone(o,viaGateway){payGw=null;payStop();
   S.paid=true;$('#paidCode').innerHTML=S.order?ic('receipt')+' '+S.order.code:'Tanpa softcopy (server tidak menjawab)';$('#paid').classList.add('on');
   const run=runId;setTimeout(()=>{if(run===runId&&$('#paid').classList.contains('on'))go('cari');},3500);}
 $('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;let o=null,ch=null,err='';
-  try{o=await api('orders',{areas:[],contact:$('#contact').value});ch=await api(`orders/${o.code}/charge`,{});}catch(e){err=e.message;}
+  try{o=await api('orders',{areas:[],contact:$('#contact').value,print:S.mode==='print'});ch=await api(`orders/${o.code}/charge`,{});}catch(e){err=e.message;}
   b.disabled=false;if(!$('#bayar').classList.contains('active'))return;
-  const gw=ch&&ch.provider==='midtrans',tot=o?o.total:PRICE;let sec=gw?ch.expires_in:300;
+  const gw=ch&&ch.provider==='midtrans',tot=o?o.total:PRICES[S.mode];let sec=gw?ch.expires_in:300;
   $('#qAmt').textContent=rp(tot);$('#qWait').textContent='Menunggu...';$('#qrPay').onclick=null;
   $('.simtag').textContent=gw?(ch.env==='sandbox'?'Sandbox':''):'Simulasi';$('.simtag').hidden=gw&&ch.env!=='sandbox';
   /* sandbox: QR tidak bisa dibayar aplikasi asli, jadi tampilkan URL gambarnya untuk simulator QRIS Midtrans */

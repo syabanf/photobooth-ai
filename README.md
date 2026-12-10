@@ -21,7 +21,8 @@
 - Domain didaftarkan di cloudflared + baris baru di PORTS.md
 
 ## Alur dan kamera
-- Alur (bayar dulu, 1 booth): tombol "Bayar Rp 25.000" di halaman depan -> QRIS -> lunas -> pengunjung mencari fotonya dan menekan "Ini kami!" -> pilih satu area -> cetak. Satu pesanan = satu foto 4R + softcopy, tanpa bingkai kayu.
+- Alur (bayar dulu, 1 booth): tombol "Bayar" di halaman depan -> tamu memilih hasil -> QRIS -> lunas -> pengunjung mencari fotonya dan menekan "Ini kami!" -> pilih satu area -> cetak atau unduh. Satu pesanan = satu foto, tanpa bingkai kayu.
+- Dua pilihan di layar Bayar: "Cetak 4R + softcopy" (`PRICE_PRINT`, bawaan Rp 25.000) dan "Softcopy saja" lewat QR (`PRICE_SOFT`, bawaan Rp 15.000). Ubah di `.env` lalu restart `api`; kiosk membaca harganya dari `/api/health`.
 - Sesi yang sudah lunas tetap hidup sampai fotonya dicetak, termasuk saat waktu diam habis, supaya bayaran tamu tidak hilang. Setelah layar Cetak, halaman depan kembali meminta bayar.
 - Layar "Foto kalian" memakai kamera browser (wajib HTTPS) dan memotret otomatis tiap 10 detik bila ada orang di bingkai; fotonya langsung masuk ke dinding thumbnail. Sumber bisa diganti ke kamera RTSP, lihat "Kamera RTSP".
 - Pemisahan orang memakai MediaPipe Selfie Segmenter, tersimpan lokal di `design/vendor/mediapipe/` (versi di berkas `VERSION`).
@@ -45,9 +46,27 @@
 ## Tampilan live dan simulasi
 - Halaman kiosk (`/`) tampil dalam mode live: tanpa bilah "Peta layar". Tambahkan `?tinjau` untuk memunculkan bilah itu dan tombol potret/lanskap.
 - Pembayaran: tombol Bayar di layar bayar membuat pesanan tanpa area (`areas: []`), lalu menampilkan QRIS dari penyedia yang aktif (lihat "Pesanan dan pembayaran"). Area tercatat di pesanan saat foto final diunggah dari layar Cetak.
-- Cetak: animasi bertahap (menyiapkan, foto 1..N, selesai), lalu kembali ke halaman depan setelah 60 detik. Printer belum terhubung.
+- Cetak: layar mengikuti antrean cetak di server (menyiapkan, antre, mencetak, ambil di laci). Printer mati atau gagal: layar meminta tamu menunjukkan kodenya ke kru. Softcopy saja: animasi singkat lalu QR. Kembali ke halaman depan setelah 60 detik. Lihat "Printer foto".
 - Waktu habis (8 menit di layar selain halaman depan) mengembalikan kiosk ke halaman depan.
 - Dasbor operator: `/operator.html` (PIN sama dengan pengaturan, `ADMIN_PIN`). Isinya pendapatan dan pesanan hari ini, grafik per jam, status kamera/AI/pembayaran/printer, dan 25 pesanan terakhir. Data dari `GET /api/admin/summary`.
+
+## Printer foto (DNP DS-RX1HS)
+- Printer: DNP DS-RX1HS (model JR10-M01), kertas 4R / 6x4 inci, tersambung kabel USB ke satu komputer. Printer ini tidak punya port jaringan.
+- Agen `printer/agent.py` jalan di komputer itu. Agen mengambil tugas dari `GET /api/print/next`, mengunduh foto final pesanan, mengirimnya ke driver, lalu melaporkan hasilnya. Token sama dengan agen kamera (`CAMERA_TOKEN`).
+- OS dikenali sendiri. macOS dan Linux mencetak lewat CUPS (`lp`), Windows lewat PowerShell + System.Drawing. Nama printer juga dicari sendiri (nama yang memuat DNP, RX1, atau DS-RX); isi `PRINTER_NAME` di `.env` bila ada lebih dari satu.
+- Tugas cetak dibuat saat kiosk mengunggah foto final pesanan "Cetak 4R + softcopy". Unggah ulang tidak mencetak dobel. Pesanan "Softcopy saja" tidak masuk antrean.
+- Tugas yang menunggu lebih dari 20 menit (printer mati, tamu sudah pergi) ditandai kedaluwarsa dan tidak dicetak otomatis. Kru bisa menekan "Cetak ulang" di dasbor operator.
+- Pita atau kertas habis: CUPS menghentikan antrean. Agen membatalkan job yang gagal (supaya tidak tercetak dobel setelah cetak ulang), melapor ke dasbor, dan mencoba `cupsenable` tiap menit. Setelah kru mengganti pita, antrean jalan lagi sendiri.
+- Pasang driver:
+  - macOS: driver DS-RX1HS dari situs DNP (dnpphoto.com, Support > Drivers). Colok USB, tambahkan printer di System Settings > Printers & Scanners, lalu atur ukuran kertas bawaan ke 4x6 (PC). Cek nama antreannya dengan `lpstat -e`.
+  - Linux: Gutenprint 5.3 ke atas sudah mendukung DS-RX1HS. Tambahkan lewat `http://localhost:631` dan pilih ukuran 4x6.
+  - Windows: driver DS-RX1HS untuk Windows dari situs DNP, atur ukuran kertas bawaan ke 4x6 di Printing Preferences.
+- Pasang agen sebagai layanan yang menyala sendiri:
+  - macOS dan Linux: `sh scripts/install-print-agent.sh` (LaunchAgent atau systemd --user). Bila server ada di komputer lain: `API_BASE=https://<ip-server> sh scripts/install-print-agent.sh`. Log macOS: `~/Library/Logs/we-photobooth-print.log`.
+  - Windows: `powershell -ExecutionPolicy Bypass -File scripts\install-print-agent.ps1 -ApiBase https://<ip-server>`. Butuh Python 3 dari python.org. Log: `%LOCALAPPDATA%\we-photobooth\print-agent.log`.
+- Opsi cetak tambahan untuk `lp` lewat `PRINT_OPTIONS` (contoh `-o media=w288h432`). Bawaan: `-o print-scaling=fill`, foto 3:2 memenuhi kertas tanpa tepi putih.
+- Status printer, jumlah tercetak 24 jam terakhir, antrean, dan galat terakhir tampil di dasbor operator.
+- Uji agen tanpa printer: taruh skrip tiruan `lp`, `lpstat`, `cancel`, `cupsenable` di depan PATH. Agen hanya memanggil empat perintah itu.
 
 ## Backend AI (OpenAI)
 - Service `api` (`api/server.py`, Python pustaka standar, tanpa build) melayani `/api/health` dan `/api/blend` di belakang nginx.

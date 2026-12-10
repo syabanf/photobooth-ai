@@ -117,7 +117,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--line)}
     <div class="kpis">
       <div class="card kpi main"><small>Pendapatan hari ini</small><b id="kRev">Rp 0</b><span id="kRevSub"></span></div>
       <div class="card kpi"><small>Pesanan lunas</small><b id="kPaid">0</b><span id="kPaidSub"></span></div>
-      <div class="card kpi"><small>Foto dicetak</small><b id="kPhotos">0</b><span id="kPhotosSub"></span></div>
+      <div class="card kpi"><small>Foto terjual</small><b id="kPhotos">0</b><span id="kPhotosSub"></span></div>
       <div class="card kpi"><small>Menunggu bayar</small><b id="kPend">0</b><span>pesanan belum lunas hari ini</span></div>
     </div>
     <div class="cols">
@@ -155,6 +155,10 @@ const load=async()=>(await admin('api/admin/summary')).json();
 const STATE={expire:'Kedaluwarsa',cancel:'Dibatalkan',deny:'Ditolak',failure:'Gagal',mismatch:'Nominal beda'};
 const tagOf=o=>o.status==='paid'?'<span class="tag paid">Lunas</span>':o.status==='refunded'?'<span class="tag refund">Direfund</span>':`<span class="tag pending">${STATE[o.pay_state]||'Menunggu'}</span>`;
 const METHOD={midtrans:'Midtrans QRIS','midtrans-sandbox':'Midtrans sandbox',simulasi:'Simulasi','-':'-'};
+const printLine=p=>{const c=p.counts||{},n=(c.queued||0)+(c.printing||0),bad=(c.error||0)+(c.expired||0);
+  if(!p.alive)return['err','Printer','Agen printer tidak berjalan'+(n?`, ${n} foto menunggu`:'')];
+  if(p.state==='error')return['err','Printer '+p.printer,p.message||'Printer bermasalah'];
+  return[bad?'warn':'ok','Printer '+p.printer,`${c.done||0} foto tercetak 24 jam terakhir`+(n?`, ${n} dalam antrean`:'')+(bad?`, ${bad} gagal (terakhir ${p.last_error?p.last_error.code:'-'})`:'')];};
 const payLine=p=>!p||p.mode!=='midtrans'?['warn','Pembayaran QRIS','Mode simulasi, belum menagih uang']:!p.ready?['err','Pembayaran QRIS','Midtrans dipilih tetapi server key kosong']:p.env==='sandbox'?['warn','Pembayaran QRIS','Midtrans sandbox: uji coba, tanpa uang sungguhan']:['ok','Pembayaran QRIS','Midtrans production aktif'];
 function render(d){const t=d.today,s=d.system,cam=s.camera;
   $('#kRev').textContent=rp(t.revenue);$('#kRevSub').textContent='total sejak awal '+rp(d.all_time.revenue);
@@ -170,13 +174,13 @@ function render(d){const t=d.today,s=d.system,cam=s.camera;
   const rows=[camLine,
     !ai.on?['err','AI penyatu foto','Kunci AI belum diisi']:[aiPct>=100?'err':aiPct>=80?'warn':'ok','AI penyatu foto',`${ai.used} dari ${ai.limit} foto hari ini (${aiPct}%)`],
     payLine(s.payment),
-    ['warn','Printer','Belum terhubung, layar cetak masih animasi'],
+    printLine(s.printer),
     ['ok','Softcopy','Tautan unduh aktif lewat QR dan kode pesanan']];
   $('#sys').innerHTML=rows.map(([c,n,m])=>`<li><i class="${c}"></i><div><b>${n}</b><span>${esc(m)}</span></div></li>`).join('');
   const bad=rows.filter(r=>r[0]==='err').length;$('#pill').hidden=false;$('#pill').className='pill'+(bad?' warn':'');$('#pillTxt').textContent=bad?bad+' bagian perlu dicek':'Sistem berjalan';
   $('#orders').innerHTML=d.orders.length?`<table><thead><tr><th>Waktu</th><th>Kode</th><th>Area</th><th class="num">Total</th><th>Status</th><th>Metode</th><th>Softcopy</th></tr></thead><tbody>${d.orders.map(o=>{
     const dt=new Date(o.created),same=o.created.slice(0,10)===d.date;
-    return `<tr><td>${same?'':dt.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+', '}${dt.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</td><td><code>${esc(o.code)}</code></td><td>${o.areas.length?o.areas.map(a=>esc(NAMES[a]||a)).join(', '):'<span style="color:var(--mute)">belum dipilih</span>'}${o.frame?' + bingkai':''}</td><td class="num">${rp(o.total)}</td><td>${tagOf(o)}</td><td>${o.status!=='pending'?esc(METHOD[o.method]||o.method):o.qr_url?`<button class="copy" data-qr="${esc(o.qr_url)}">Salin URL QR</button>`:''}</td><td>${o.status==='paid'?`<a href="hasil.html?o=${esc(o.code)}" target="_blank" rel="noopener">Buka</a>${o.method.startsWith('midtrans')?` · <button class="copy" data-refund="${esc(o.code)}">Refund</button>`:''}`:''}</td></tr>`;}).join('')}</tbody></table>`:'<p class="empty">Belum ada pesanan.</p>';}
+    return `<tr><td>${same?'':dt.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+', '}${dt.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</td><td><code>${esc(o.code)}</code></td><td>${o.areas.length?o.areas.map(a=>esc(NAMES[a]||a)).join(', '):'<span style="color:var(--mute)">belum dipilih</span>'}${o.frame?' + bingkai':''}${o.print?'':' <span style="color:var(--mute)">(softcopy saja)</span>'}</td><td class="num">${rp(o.total)}</td><td>${tagOf(o)}</td><td>${o.status!=='pending'?esc(METHOD[o.method]||o.method):o.qr_url?`<button class="copy" data-qr="${esc(o.qr_url)}">Salin URL QR</button>`:''}</td><td>${o.status==='paid'?`<a href="hasil.html?o=${esc(o.code)}" target="_blank" rel="noopener">Buka</a>${o.areas.length?` · <button class="copy" data-reprint="${esc(o.code)}">Cetak${o.print?' ulang':''}</button>`:''}${o.method.startsWith('midtrans')?` · <button class="copy" data-refund="${esc(o.code)}">Refund</button>`:''}`:''}</td></tr>`;}).join('')}</tbody></table>`:'<p class="empty">Belum ada pesanan.</p>';}
 
 /* rekap penjualan: rentang tanggal bebas, maksimal satu tahun */
 const NAMEOF=a=>NAMES[a]||a,iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -204,6 +208,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-refu
   try{const r=await fetch(`api/admin/orders/${code}/refund`,{method:'POST',cache:'no-store',headers:{'X-Admin-Pin':PIN,'Content-Type':'application/json'},body:'{}'});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Server tidak menjawab ('+r.status+')');render(await load());}
   catch(err){alert(err.message);b.disabled=false;b.textContent='Refund';}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-reprint]');if(!b)return;const code=b.dataset.reprint;
+  if(!confirm(`Cetak foto pesanan ${code} sekali lagi?`))return;b.disabled=true;
+  try{await (await fetch(`api/admin/orders/${code}/print`,{method:'POST',cache:'no-store',headers:{'X-Admin-Pin':PIN,'Content-Type':'application/json'},body:'{}'})).json().then(j=>{if(j.error)throw new Error(j.error);});b.textContent='Masuk antrean';}
+  catch(err){alert(err.message);b.disabled=false;}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-qr]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.qr);b.textContent='Tersalin';}catch(err){prompt('Salin URL QR ini:',b.dataset.qr);}});
 
 async function start(){const d=await load();$('#gate').hidden=true;$('#app').hidden=false;render(d);setRange('7');setInterval(()=>load().then(render).catch(()=>{$('#pill').className='pill warn';$('#pillTxt').textContent='Server tidak menjawab';}),10000);}
