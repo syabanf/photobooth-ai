@@ -90,6 +90,12 @@
 - Pemeriksa berkala: tiap menit server mengecek ke Midtrans semua pesanan yang masih menunggu (24 jam terakhir, paling banyak 20). Tamu yang membayar lalu browser kiosk tertutup tetap tercatat lunas, dan QR yang kedaluwarsa atau dibatalkan dari dashboard ikut tercatat.
 - Tagihan memuat `item_details` ("Foto 4R + softcopy") supaya terbaca di dashboard Midtrans. Harga item sama dengan `gross_amount`.
 - Pesanan baru lunas bila nominal dari Midtrans sama dengan total pesanan di server.
+- Kartu "Pembayaran" di Dasbor operator mengikuti halaman Pembayaran di booth virtual-try-on:
+  - Filter tanggal, status (Lunas, Refund sebagian, Direfund, Menunggu, Kedaluwarsa, Dibatalkan, Gagal, Belum ditagih), metode, dan teks (kode, referensi Midtrans, kontak, catatan). "Unduh CSV" mengekspor daftar yang sama.
+  - Ringkasan Lunas, Biaya, Bersih, Menunggu. Biaya adalah perkiraan MDR QRIS Midtrans, `QRIS_FEE_PERCENT` di `.env` (bawaan 0,7).
+  - Klik baris untuk detail. QR tampil selama menunggu. Aksinya: "Cek di Midtrans" (Get Status, status pesanan ikut disamakan), "Batalkan QR" dengan alasan, "Tandai lunas" dengan referensi dari aplikasi bank untuk pembayaran yang tidak tercatat (QR Midtrans yang menunggu dibatalkan dulu, metode menjadi "Ditandai lunas"), dan "Refund" penuh atau sebagian.
+  - Refund sebagian: `refund_key` memuat jumlah kumulatif setelah refund itu, jadi permintaan yang diulang ditolak Midtrans dan dana tidak keluar dua kali. Sandbox menolak refund selama saldo merchant sandbox kosong.
+
 - Uji sandbox: QR sandbox tidak bisa dibayar aplikasi asli. Di Dasbor operator, tekan "Salin URL QR" pada pesanan yang menunggu, tempel di simulator QRIS sandbox Midtrans (`simulator.sandbox.midtrans.com/v2/qris/index`), lalu bayar.
 - Webhook `POST /api/payment/notify`:
   - Dua cara memberi tahu Midtrans alamatnya:
@@ -109,6 +115,12 @@
 - Jejak: setiap tagihan, webhook, perubahan status, batal, dan refund tercatat di tabel `pay_events` (2000 terakhir, tanpa signature). Kartu "Jejak Midtrans" di `/pengaturan.html` menampilkan 50 terakhir (`GET /api/payment/events`, PIN).
 - Batas: nginx menerima paling banyak 20 permintaan per menit per IP (lonjakan 10) untuk `POST /api/orders`, `/charge`, dan `/pay`. Lewat dari itu dijawab 429 dengan pesan JSON. Di server produksi IP diambil dari header `CF-Connecting-IP` Cloudflare.
 - Endpoint: `POST /api/orders`, `GET /api/orders/<kode>`, `POST /api/orders/<kode>/charge`, `GET /api/orders/<kode>/status`, `POST /api/orders/<kode>/cancel`, `POST /api/orders/<kode>/pay` (hanya simulasi), `POST /api/payment/notify`, `POST /api/orders/<kode>/photos`, `GET /api/orders/<kode>/photo/<area>.jpg`.
+
+## API (OpenAPI)
+- Spesifikasi OpenAPI 3.1 semua endpoint ada di `api/openapi.json`, dilayani di `GET /api/openapi.json` (tanpa PIN, boleh dibaca dari domain lain). Impor ke Postman, Insomnia, atau generator klien.
+- `/api.html` menampilkan spesifikasi itu tanpa pustaka luar, jadi tetap jalan di jaringan booth tanpa internet. Setiap endpoint punya formulir "Coba" yang memanggil server ini dengan PIN admin dari kolom di kanan atas. Endpoint agen (X-Camera-Token) tidak dicoba dari browser.
+- Endpoint admin memakai header `X-Admin-Pin`. Delapan PIN salah dalam lima menit dijawab 429. Agen kamera dan printer memakai `X-Camera-Token`.
+- Ubah `api/openapi.json` setiap kali menambah atau mengubah endpoint di `api/server.py`.
 
 ## Rekap penjualan
 - Dasbor operator (`/operator.html`) punya bagian "Rekap penjualan": rentang Hari ini, 7 hari, 30 hari, Bulan ini, atau tanggal bebas (maksimal satu tahun).

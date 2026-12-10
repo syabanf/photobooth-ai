@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>API · WE Photo Studio</title>
+<style>
+:root{--navy:#194E76;--moss:#5A975E;--moss-d:#3D7243;--ink:#414042;--mute:#77787A;--line:#DCE8EE;--sand:#E9F6FC;--copper:#D83E39;--orange:#F18B33}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:var(--sand);font-size:14px;line-height:1.5}
+header{background:#fff;padding:14px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:6px solid var(--moss)}
+header b{font-size:17px;color:var(--navy)}header span{color:var(--mute);font-size:12px}
+.grow{flex:1}
+a.link,button.link{display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:999px;background:var(--sand);color:var(--navy);font:inherit;font-weight:600;font-size:13px;text-decoration:none;border:0;cursor:pointer}
+.pin{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mute)}
+.pin input{height:34px;width:110px;border:2px solid var(--line);border-radius:10px;padding:0 10px;font:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px}
+nav{position:sticky;top:12px;align-self:start;background:#fff;border-radius:16px;padding:12px}
+nav a{display:block;padding:6px 10px;border-radius:8px;color:var(--navy);text-decoration:none;font-size:13px;font-weight:500}
+nav a:hover{background:var(--sand)}
+.intro{background:#fff;border-radius:16px;padding:16px 20px;margin-bottom:16px}
+.intro h1{font-size:20px;color:var(--navy);margin-bottom:6px}
+.intro p{color:var(--mute);font-size:13px}
+h2.tag{font-size:15px;color:var(--navy);margin:22px 0 10px}
+details.op{background:#fff;border-radius:14px;margin-bottom:8px;box-shadow:0 4px 14px rgba(30,60,80,.06)}
+details.op summary{display:flex;gap:10px;align-items:center;padding:10px 14px;cursor:pointer;list-style:none}
+details.op summary::-webkit-details-marker{display:none}
+.m{flex:none;width:58px;text-align:center;font-size:11px;font-weight:700;border-radius:6px;padding:3px 0;color:#fff}
+.m.get{background:#2F7FB8}.m.post{background:var(--moss)}.m.put{background:var(--orange)}.m.delete{background:var(--copper)}
+.path{font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:600;word-break:break-all}
+.sum{color:var(--mute);font-size:13px}
+.lock{margin-left:auto;font-size:11px;font-weight:600;color:#A85A12;background:#FDF3E7;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.body{padding:4px 16px 16px;border-top:1px solid var(--line)}
+.body h4{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--mute);margin:14px 0 6px}
+.body p.d{margin-top:10px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:11px}
+code,pre{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+pre{background:#F4F9FC;border-radius:10px;padding:10px 12px;overflow:auto;max-height:340px;white-space:pre-wrap;word-break:break-word}
+.try{display:grid;gap:8px;margin-top:6px}
+.try label{font-size:12px;font-weight:600}
+.try input,.try textarea{width:100%;border:2px solid var(--line);border-radius:10px;padding:6px 10px;font:12px ui-monospace,Menlo,monospace}
+.try textarea{min-height:90px}
+.try button{justify-self:start;height:36px;padding:0 18px;border-radius:999px;border:0;background:var(--navy);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.st{font-weight:700}.st.ok{color:var(--moss-d)}.st.err{color:var(--copper)}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><b>API photobooth</b><br><span>OpenAPI 3.1 · WE Photo Studio Dusun Bambu</span></div>
+  <span class="grow"></span>
+  <label class="pin">PIN admin <input id="pin" type="password" autocomplete="off" placeholder="untuk Coba"></label>
+  <a class="link" href="api/openapi.json" download="openapi.json">Unduh openapi.json</a>
+  <a class="link" href="operator.html">Dasbor operator</a>
+</header>
+<div class="wrap">
+  <nav id="nav"></nav>
+  <main>
+    <div class="intro" id="intro"><h1>Memuat spesifikasi...</h1></div>
+    <div id="ops"></div>
+  </main>
+</div>
+<script>
+/* Membaca /api/openapi.json dan menampilkannya tanpa pustaka luar, supaya tetap jalan di jaringan booth tanpa internet.
+   "Coba" memanggil endpoint di server ini dengan PIN admin dari kolom di atas (disimpan di sesi browser ini). */
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let SPEC=null;
+try{$('#pin').value=sessionStorage.getItem('wedb-pin')||'';}catch(e){}
+$('#pin').addEventListener('change',()=>{try{sessionStorage.setItem('wedb-pin',$('#pin').value.trim());}catch(e){}});
+const deref=s=>{let n=0;while(s&&s.$ref&&n++<10){s=s.$ref.split('/').slice(1).reduce((o,k)=>o[k],SPEC);}return s||{};};
+const typeOf=s=>{s=deref(s);if(s.enum)return s.enum.filter(x=>x!==null).join(' | ');const t=[].concat(s.type||'object').join(' | ');return s.items?t+' of '+typeOf(s.items):t;};
+/* contoh JSON dari skema: pakai example bila ada, selain itu nilai pertama yang masuk akal */
+function sample(s,d=0){s=deref(s);if(s.example!==undefined)return s.example;if(d>4)return null;if(s.const!==undefined)return s.const;if(s.enum)return s.enum[0];
+  const t=[].concat(s.type||'object')[0];
+  if(t==='object'){const o={};for(const[k,v]of Object.entries(s.properties||{}))o[k]=sample(v,d+1);return o;}
+  if(t==='array')return[sample(s.items||{},d+1)];
+  return{string:'',integer:0,number:0,boolean:false,null:null}[t]??null;}
+function schemaTable(s){s=deref(s);const props=Object.entries(s.properties||{});if(!props.length)return`<p><code>${esc(typeOf(s))}</code></p>`;
+  const req=new Set(s.required||[]);
+  return`<table><tr><th>Bidang</th><th>Tipe</th><th>Keterangan</th></tr>${props.map(([k,v])=>`<tr><td><code>${esc(k)}</code>${req.has(k)?' *':''}</td><td><code>${esc(typeOf(v))}</code></td><td>${esc(deref(v).description||'')}</td></tr>`).join('')}</table>`;}
+function opHtml(path,method,o,i){const sec=o.security&&o.security.length?Object.keys(o.security[0])[0]:'';
+  const params=o.parameters||[],rb=o.requestBody&&o.requestBody.content,ct=rb&&Object.keys(rb)[0],rbs=rb&&rb[ct];
+  const body=rbs&&ct==='application/json'?JSON.stringify(rbs.example??sample(rbs.schema),null,1):'';
+  return`<details class="op" id="op${i}"><summary><span class="m ${method}">${method.toUpperCase()}</span><span class="path">${esc(path)}</span><span class="sum">${esc(o.summary)}</span>${sec?`<span class="lock">${sec==='AdminPin'?'X-Admin-Pin':'X-Camera-Token'}</span>`:''}</summary>
+  <div class="body">${o.description?`<p class="d">${esc(o.description)}</p>`:''}
+  ${params.length?`<h4>Parameter</h4><table><tr><th>Nama</th><th>Di</th><th>Tipe</th><th>Keterangan</th></tr>${params.map(p=>`<tr><td><code>${esc(p.name)}</code>${p.required?' *':''}</td><td>${p.in}</td><td><code>${esc(typeOf(p.schema))}</code></td><td>${esc(p.description||'')}</td></tr>`).join('')}</table>`:''}
+  ${rbs?`<h4>Isi permintaan (${esc(ct)})</h4>${schemaTable(rbs.schema)}`:''}
+  <h4>Jawaban</h4><table>${Object.entries(o.responses).map(([c,r])=>{r=deref(r);const sc=r.content&&Object.values(r.content)[0];return`<tr><td><b>${c}</b></td><td>${esc(r.description)}${sc&&c<300?schemaTable(sc.schema):''}</td></tr>`;}).join('')}</table>
+  <h4>Coba</h4><form class="try" data-path="${esc(path)}" data-method="${method}" data-sec="${sec}">
+   ${params.map(p=>`<label>${esc(p.name)} <small>(${p.in})</small><input name="${esc(p.name)}" data-in="${p.in}" value="${esc(p.example??'')}"></label>`).join('')}
+   ${body?`<label>Body JSON<textarea name="__body">${esc(body)}</textarea></label>`:''}
+   <button>Kirim</button><div class="out"></div></form></div></details>`;}
+document.addEventListener('submit',async e=>{const f=e.target.closest('form.try');if(!f)return;e.preventDefault();const out=f.querySelector('.out');
+  let url=f.dataset.path;const q=new URLSearchParams();
+  f.querySelectorAll('input[data-in]').forEach(i=>{const v=i.value.trim();if(i.dataset.in==='path')url=url.replace('{'+i.name+'}',encodeURIComponent(v));else if(v)q.set(i.name,v);});
+  const h={'Content-Type':'application/json'};if(f.dataset.sec==='AdminPin')h['X-Admin-Pin']=$('#pin').value.trim();
+  if(f.dataset.sec==='CameraToken'){out.innerHTML='<p class="st err">Endpoint agen memakai CAMERA_TOKEN dan tidak dicoba dari browser.</p>';return;}
+  const tb=f.querySelector('textarea');out.textContent='Mengirim...';
+  try{const r=await fetch(url.replace(/^\//,'')+(q.size?'?'+q:''),{method:f.dataset.method.toUpperCase(),headers:h,cache:'no-store',body:tb?tb.value:undefined});
+    const type=r.headers.get('content-type')||'',txt=type.includes('json')?JSON.stringify(await r.json(),null,1):type.startsWith('image/')?`(gambar ${type})`:(await r.text()).slice(0,4000);
+    out.innerHTML=`<p class="st ${r.ok?'ok':'err'}">${r.status} ${esc(r.statusText)}</p><pre>${esc(txt)}</pre>`;}
+  catch(err){out.innerHTML=`<p class="st err">${esc(err.message)}</p>`;}});
+fetch('api/openapi.json',{cache:'no-store'}).then(r=>r.json()).then(s=>{SPEC=s;
+  $('#intro').innerHTML=`<h1>${esc(s.info.title)} <small style="font-size:12px;color:var(--mute)">v${esc(s.info.version)}</small></h1><p>${esc(s.info.description)}</p>`;
+  const by={};let i=0;for(const[p,ms]of Object.entries(s.paths))for(const[m,o]of Object.entries(ms))(by[o.tags[0]]=by[o.tags[0]]||[]).push([p,m,o]);
+  const tags=s.tags.map(t=>t.name).filter(t=>by[t]);
+  $('#nav').innerHTML=tags.map((t,k)=>`<a href="#tag${k}">${esc(t)} <small style="color:var(--mute)">${by[t].length}</small></a>`).join('');
+  $('#ops').innerHTML=tags.map((t,k)=>`<h2 class="tag" id="tag${k}">${esc(t)}</h2>`+by[t].map(([p,m,o])=>opHtml(p,m,o,i++)).join('')).join('');})
+  .catch(e=>{$('#intro').innerHTML=`<h1>Spesifikasi tidak termuat</h1><p>${esc(e.message)}</p>`;});
+</script>
+</body>
+</html>

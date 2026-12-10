@@ -1,0 +1,2766 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "WE Photo Studio Dusun Bambu API",
+  "version": "1.0.0",
+  "description": "Backend photobooth: pesanan, pembayaran QRIS Midtrans, admin pembayaran, printer DNP, kamera RTSP, dan AI penyatu foto. Endpoint admin memakai header X-Admin-Pin (8 PIN salah dalam 5 menit = 429). Agen kamera dan printer memakai header X-Camera-Token."
+ },
+ "servers": [
+  {
+   "url": "/",
+   "description": "Server ini"
+  }
+ ],
+ "tags": [
+  {
+   "name": "Umum"
+  },
+  {
+   "name": "Pesanan"
+  },
+  {
+   "name": "Pembayaran"
+  },
+  {
+   "name": "Webhook"
+  },
+  {
+   "name": "Admin pembayaran"
+  },
+  {
+   "name": "Admin"
+  },
+  {
+   "name": "Pengaturan pembayaran"
+  },
+  {
+   "name": "Printer"
+  },
+  {
+   "name": "Kamera"
+  },
+  {
+   "name": "Agen"
+  },
+  {
+   "name": "AI"
+  }
+ ],
+ "paths": {
+  "/api/health": {
+   "get": {
+    "tags": [
+     "Umum"
+    ],
+    "summary": "Kesehatan server",
+    "description": "Dibaca kiosk saat memuat dan saat membuka layar Bayar: harga, mode pembayaran, kesiapan printer.",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/openapi.json": {
+   "get": {
+    "tags": [
+     "Umum"
+    ],
+    "summary": "Spesifikasi OpenAPI ini",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/blend": {
+   "post": {
+    "tags": [
+     "AI"
+    ],
+    "summary": "Satukan foto tamu dengan latar area (OpenAI)",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImageData"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "image": {
+           "type": "string"
+          },
+          "cached": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     },
+     "502": {
+      "$ref": "#/components/responses/E502"
+     },
+     "503": {
+      "$ref": "#/components/responses/E503"
+     }
+    }
+   }
+  },
+  "/api/orders": {
+   "post": {
+    "tags": [
+     "Pesanan"
+    ],
+    "summary": "Buat pesanan",
+    "description": "`areas: []` = bayar dulu: area tercatat saat foto pertama diunggah. Total = PRICE_PRINT bila `print`, selain itu PRICE_SOFT.",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "areas": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "contact": {
+          "type": "string"
+         },
+         "frame": {
+          "type": "boolean"
+         },
+         "print": {
+          "type": "boolean",
+          "default": true
+         }
+        }
+       },
+       "example": {
+        "areas": [],
+        "contact": "0812xxxx",
+        "print": true
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Pesanan dibuat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Order"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     }
+    }
+   }
+  },
+  "/api/orders/{code}": {
+   "get": {
+    "tags": [
+     "Pesanan"
+    ],
+    "summary": "Baca pesanan",
+    "security": [],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Order"
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
+  },
+  "/api/orders/{code}/charge": {
+   "post": {
+    "tags": [
+     "Pembayaran"
+    ],
+    "summary": "Buat tagihan QRIS",
+    "description": "Mode Midtrans: membuat QRIS lewat Core API (`/v2/charge`, acquirer gopay). QR lama yang masih menunggu dibatalkan dulu. Mode simulasi: `{provider: simulasi}`.",
+    "security": [],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Charge"
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "502": {
+      "$ref": "#/components/responses/E502"
+     }
+    }
+   }
+  },
+  "/api/orders/{code}/status": {
+   "get": {
+    "tags": [
+     "Pembayaran"
+    ],
+    "summary": "Status bayar",
+    "description": "Kiosk bertanya tiap 3 detik. Pesanan Midtrans yang menunggu ikut dicek ke Midtrans, paling sering sekali per 2 detik per pesanan.",
+    "security": [],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrderStatus"
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
+  },
+  "/api/orders/{code}/pay": {
+   "post": {
+    "tags": [
+     "Pembayaran"
+    ],
+    "summary": "Lunasi pesanan simulasi",
+    "description": "Hanya saat mode simulasi (tanpa server key).",
+    "security": [],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "method": {
+          "const": "dummy"
+         }
+        }
+       },
+       "example": {
+        "method": "dummy"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Order"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
+  },
+  "/api/orders/{code}/cancel": {
+   "post": {
+    "tags": [
+     "Pembayaran"
+    ],
+    "summary": "Batalkan QR dari kiosk",
+    "description": "Dipanggil saat tamu menutup layar QR atau QR habis. Bila Midtrans menjawab sudah lunas, status ikut lunas.",
+    "security": [],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrderStatus"
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
+  },
+  "/api/orders/{code}/photos": {
+   "post": {
+    "tags": [
+     "Pesanan"
+    ],
+    "summary": "Unggah foto final pesanan",
+    "description": "Setelah lunas. Pesanan Cetak masuk antrean cetak sekali per area.",
+    "security": [],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImageData"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Order"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "402": {
+      "$ref": "#/components/responses/E402"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
+  },
+  "/api/orders/{code}/photo/{area}.jpg": {
+   "get": {
+    "tags": [
+     "Pesanan"
+    ],
+    "summary": "Unduh foto pesanan lunas",
+    "security": [],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     },
+     {
+      "name": "area",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "JPEG",
+      "content": {
+       "image/jpeg": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
+  },
+  "/api/orders/{code}/print": {
+   "get": {
+    "tags": [
+     "Printer"
+    ],
+    "summary": "Status cetak pesanan",
+    "description": "Layar Cetak di kiosk bertanya tiap 2 detik.",
+    "security": [],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrintState"
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
+  },
+  "/api/payment/notify": {
+   "post": {
+    "tags": [
+     "Webhook"
+    ],
+    "summary": "Notifikasi pembayaran Midtrans",
+    "description": "Tempel alamat ini di dashboard Midtrans (Settings, Configuration, Payment Notification URL), atau isi URL webhook per tagihan. Tanda tangan salah dijawab 403. Status diambil dari Get Status; bila gagal dijawab 502 supaya Midtrans mengirim ulang. order_id yang tidak dikenal dijawab 200.",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MidtransNotification"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean"
+          },
+          "status": {
+           "type": "string"
+          },
+          "pay_state": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "$ref": "#/components/responses/E403"
+     },
+     "502": {
+      "$ref": "#/components/responses/E502"
+     }
+    }
+   }
+  },
+  "/api/admin/payments": {
+   "get": {
+    "tags": [
+     "Admin pembayaran"
+    ],
+    "summary": "Daftar pembayaran",
+    "description": "Terbaru dulu, paling banyak 500 baris, plus ringkasan Lunas, Biaya, Refund, Bersih, Menunggu.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Awal rentang (YYYY-MM-DD). Bawaan: 6 hari sebelum `to`."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Akhir rentang (YYYY-MM-DD). Bawaan: hari ini. Rentang paling panjang satu tahun."
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "paid",
+        "partial_refund",
+        "refunded",
+        "pending",
+        "expired",
+        "cancelled",
+        "failed",
+        "unpaid"
+       ]
+      }
+     },
+     {
+      "name": "method",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "midtrans",
+        "midtrans-sandbox",
+        "simulasi",
+        "manual",
+        "-"
+       ]
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Cari kode, referensi Midtrans, kontak, atau catatan"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentList"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     }
+    }
+   }
+  },
+  "/api/admin/payments.csv": {
+   "get": {
+    "tags": [
+     "Admin pembayaran"
+    ],
+    "summary": "Daftar pembayaran sebagai CSV",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Awal rentang (YYYY-MM-DD). Bawaan: 6 hari sebelum `to`."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Akhir rentang (YYYY-MM-DD). Bawaan: hari ini. Rentang paling panjang satu tahun."
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "paid",
+        "partial_refund",
+        "refunded",
+        "pending",
+        "expired",
+        "cancelled",
+        "failed",
+        "unpaid"
+       ]
+      }
+     },
+     {
+      "name": "method",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "midtrans",
+        "midtrans-sandbox",
+        "simulasi",
+        "manual",
+        "-"
+       ]
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Cari kode, referensi Midtrans, kontak, atau catatan"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV UTF-8 dengan BOM",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/admin/orders/{code}/midtrans": {
+   "get": {
+    "tags": [
+     "Admin pembayaran"
+    ],
+    "summary": "Cek transaksi di Midtrans",
+    "description": "Get Status untuk tagihan terakhir pesanan. Bila status berbeda, pesanan ikut disamakan.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MidtransLookup"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "502": {
+      "$ref": "#/components/responses/E502"
+     }
+    }
+   }
+  },
+  "/api/admin/orders/{code}/cancel": {
+   "post": {
+    "tags": [
+     "Admin pembayaran"
+    ],
+    "summary": "Batalkan QR yang menunggu",
+    "description": "Pesanan tetap ada dan kiosk bisa membuat QR baru. Alasan tersimpan di `note`.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "reason": {
+          "type": "string",
+          "maxLength": 120
+         }
+        }
+       },
+       "example": {
+        "reason": "Tamu pergi"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Payment"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     }
+    }
+   }
+  },
+  "/api/admin/orders/{code}/mark-paid": {
+   "post": {
+    "tags": [
+     "Admin pembayaran"
+    ],
+    "summary": "Tandai lunas manual",
+    "description": "Untuk pembayaran yang berhasil di aplikasi bank tetapi tidak tercatat. QR Midtrans yang menunggu dibatalkan dulu; bila Midtrans ternyata mencatat lunas, pesanan lunas lewat Midtrans. Metode menjadi `manual`.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "reference"
+        ],
+        "properties": {
+         "reference": {
+          "type": "string",
+          "maxLength": 80
+         }
+        }
+       },
+       "example": {
+        "reference": "BCA 7781 14.02"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Payment"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     }
+    }
+   }
+  },
+  "/api/admin/orders/{code}/refund": {
+   "post": {
+    "tags": [
+     "Admin pembayaran"
+    ],
+    "summary": "Refund Midtrans, penuh atau sebagian",
+    "description": "`amount` kosong = sisa yang belum direfund. refund_key memuat jumlah kumulatif, jadi permintaan yang diulang tidak mengeluarkan dana dua kali.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "amount": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "reason": {
+          "type": "string",
+          "maxLength": 255
+         }
+        }
+       },
+       "example": {
+        "amount": 10000,
+        "reason": "Foto tidak tercetak"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Order"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     },
+     "502": {
+      "$ref": "#/components/responses/E502"
+     }
+    }
+   }
+  },
+  "/api/admin/orders/{code}/print": {
+   "post": {
+    "tags": [
+     "Printer"
+    ],
+    "summary": "Cetak ulang foto pesanan",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "description": "Kode pesanan, 8 huruf/angka (A-Z, 2-9)",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{8}$"
+      },
+      "example": "A2NB7W79"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrintState"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     }
+    }
+   }
+  },
+  "/api/admin/summary": {
+   "get": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Ringkasan dasbor operator",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Summary"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     }
+    }
+   }
+  },
+  "/api/admin/sales": {
+   "get": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Rekap penjualan",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Awal rentang (YYYY-MM-DD). Bawaan: 6 hari sebelum `to`."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Akhir rentang (YYYY-MM-DD). Bawaan: hari ini. Rentang paling panjang satu tahun."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Sales"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/admin/sales.csv": {
+   "get": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Pesanan dalam rentang sebagai CSV",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Awal rentang (YYYY-MM-DD). Bawaan: 6 hari sebelum `to`."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Akhir rentang (YYYY-MM-DD). Bawaan: hari ini. Rentang paling panjang satu tahun."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CSV UTF-8 dengan BOM",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/payment/settings": {
+   "get": {
+    "tags": [
+     "Pengaturan pembayaran"
+    ],
+    "summary": "Baca pengaturan Midtrans",
+    "description": "Key tidak pernah dikirim, hanya empat karakter terakhir server key.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "settings": {
+           "$ref": "#/components/schemas/PaymentSettings"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Pengaturan pembayaran"
+    ],
+    "summary": "Simpan pengaturan Midtrans",
+    "description": "Hanya bidang yang dikirim yang berubah; `null` menghapus key. Server key `SB-Mid-server-` = sandbox, `Mid-server-` = production. Tanpa server key = simulasi.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "server_key": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "pattern": "^(SB-)?Mid-server-[A-Za-z0-9_-]{8,}$"
+         },
+         "signature_key": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "expiry": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 60
+         },
+         "notify_url": {
+          "type": "string",
+          "description": "https dengan domain publik, atau kosong"
+         }
+        }
+       },
+       "example": {
+        "server_key": "SB-Mid-server-xxxxxxxx",
+        "expiry": 15
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "settings": {
+           "$ref": "#/components/schemas/PaymentSettings"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/payment/reset": {
+   "post": {
+    "tags": [
+     "Pengaturan pembayaran"
+    ],
+    "summary": "Kembali ke nilai .env",
+    "description": "Menghapus data/payment.json.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "settings": {
+           "$ref": "#/components/schemas/PaymentSettings"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/payment/test": {
+   "post": {
+    "tags": [
+     "Pengaturan pembayaran"
+    ],
+    "summary": "Uji server key",
+    "description": "Menanyakan order acak ke Midtrans: 404 berarti key diterima, 401 ditolak.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "502": {
+      "$ref": "#/components/responses/E502"
+     }
+    }
+   }
+  },
+  "/api/payment/events": {
+   "get": {
+    "tags": [
+     "Pengaturan pembayaran"
+    ],
+    "summary": "Jejak Midtrans",
+    "description": "50 catatan terakhir: tagihan, webhook, cek status, batal, refund, tandai lunas.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "events": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/PaymentEvent"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/camera": {
+   "get": {
+    "tags": [
+     "Kamera"
+    ],
+    "summary": "Sumber kamera dan status",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CameraStatus"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/camera/settings": {
+   "get": {
+    "tags": [
+     "Kamera"
+    ],
+    "summary": "Baca pengaturan kamera",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "settings": {
+           "$ref": "#/components/schemas/CameraSettings"
+          },
+          "status": {
+           "$ref": "#/components/schemas/CameraStatus"
+          },
+          "agent_ready": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Kamera"
+    ],
+    "summary": "Simpan pengaturan kamera",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CameraSettings"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "settings": {
+           "$ref": "#/components/schemas/CameraSettings"
+          },
+          "status": {
+           "$ref": "#/components/schemas/CameraStatus"
+          },
+          "agent_ready": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/camera/agent": {
+   "get": {
+    "tags": [
+     "Agen"
+    ],
+    "summary": "Pengaturan lengkap untuk agen kamera",
+    "security": [
+     {
+      "CameraToken": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CameraSettings"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "503": {
+      "$ref": "#/components/responses/E503"
+     }
+    }
+   }
+  },
+  "/api/camera/status": {
+   "post": {
+    "tags": [
+     "Agen"
+    ],
+    "summary": "Laporan agen kamera",
+    "security": [
+     {
+      "CameraToken": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "state": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/captures": {
+   "get": {
+    "tags": [
+     "Kamera"
+    ],
+    "summary": "Daftar frame terbaru",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "t": {
+              "type": "integer"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Agen"
+    ],
+    "summary": "Kirim satu frame kamera",
+    "description": "Badan permintaan JPEG mentah.",
+    "security": [
+     {
+      "CameraToken": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "image/jpeg": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Frame disimpan",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/captures/{id}.jpg": {
+   "get": {
+    "tags": [
+     "Kamera"
+    ],
+    "summary": "Unduh satu frame",
+    "security": [],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{13}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "JPEG",
+      "content": {
+       "image/jpeg": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
+  },
+  "/api/print/next": {
+   "get": {
+    "tags": [
+     "Agen"
+    ],
+    "summary": "Ambil satu tugas cetak",
+    "description": "Tugas yang menunggu lebih dari 20 menit kedaluwarsa; tugas printing tanpa laporan 10 menit menjadi error.",
+    "security": [
+     {
+      "CameraToken": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "job": {
+           "$ref": "#/components/schemas/PrintJob"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "503": {
+      "$ref": "#/components/responses/E503"
+     }
+    }
+   }
+  },
+  "/api/print/status": {
+   "post": {
+    "tags": [
+     "Agen"
+    ],
+    "summary": "Laporan agen printer",
+    "security": [
+     {
+      "CameraToken": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "state"
+        ],
+        "properties": {
+         "state": {
+          "type": "string",
+          "enum": [
+           "ok",
+           "error"
+          ]
+         },
+         "printer": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string",
+          "example": "sisa 697 lembar 6x4 (PC)"
+         },
+         "os": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/print/{id}": {
+   "post": {
+    "tags": [
+     "Agen"
+    ],
+    "summary": "Hasil satu tugas cetak",
+    "security": [
+     {
+      "CameraToken": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ok"
+        ],
+        "properties": {
+         "ok": {
+          "type": "boolean"
+         },
+         "message": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "AdminPin": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "X-Admin-Pin",
+    "description": "ADMIN_PIN di .env"
+   },
+   "CameraToken": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "X-Camera-Token",
+    "description": "CAMERA_TOKEN di .env, dipakai agen kamera dan printer"
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "required": [
+     "error"
+    ],
+    "properties": {
+     "error": {
+      "type": "string",
+      "example": "pesanan tidak ditemukan"
+     }
+    }
+   },
+   "Health": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     },
+     "ai": {
+      "type": "boolean",
+      "description": "Kunci OpenAI terpasang"
+     },
+     "used": {
+      "type": "integer",
+      "description": "Foto AI hari ini"
+     },
+     "limit": {
+      "type": "integer"
+     },
+     "model": {
+      "type": "string"
+     },
+     "payment": {
+      "type": "string",
+      "enum": [
+       "midtrans",
+       "simulasi"
+      ],
+      "description": "midtrans bila server key terpasang"
+     },
+     "printer": {
+      "type": "boolean",
+      "description": "Agen printer hidup dan printer siap"
+     },
+     "prices": {
+      "type": "object",
+      "properties": {
+       "print": {
+        "type": "integer",
+        "example": 25000
+       },
+       "soft": {
+        "type": "integer",
+        "example": 15000
+       }
+      }
+     }
+    }
+   },
+   "Order": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string",
+      "example": "A2NB7W79"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "paid",
+       "refunded"
+      ]
+     },
+     "total": {
+      "type": "integer",
+      "example": 25000
+     },
+     "areas": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "example": [
+       "danau"
+      ]
+     },
+     "frame": {
+      "type": "boolean"
+     },
+     "created": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "paid_at": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "pay_method": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "midtrans",
+       "simulasi",
+       "manual",
+       null
+      ]
+     },
+     "pay_state": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Status transaksi Midtrans terakhir (pending, settlement, expire, cancel, refund, partial_refund, mismatch)"
+     },
+     "photos": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "area": {
+         "type": "string"
+        },
+        "url": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "print": {
+      "type": "boolean",
+      "description": "true = Cetak 4R + softcopy, false = softcopy saja"
+     }
+    }
+   },
+   "OrderStatus": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "pay_state": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "total": {
+      "type": "integer"
+     }
+    }
+   },
+   "Charge": {
+    "type": "object",
+    "required": [
+     "provider",
+     "total"
+    ],
+    "properties": {
+     "provider": {
+      "type": "string",
+      "enum": [
+       "midtrans",
+       "simulasi"
+      ]
+     },
+     "env": {
+      "type": "string",
+      "enum": [
+       "sandbox",
+       "production"
+      ]
+     },
+     "qr_string": {
+      "type": "string",
+      "description": "Isi QRIS untuk digambar sebagai QR"
+     },
+     "total": {
+      "type": "integer"
+     },
+     "expires_in": {
+      "type": "integer",
+      "description": "Detik sampai QR habis"
+     },
+     "qr_url": {
+      "type": "string",
+      "description": "Sandbox saja: alamat gambar QR untuk simulator QRIS Midtrans"
+     }
+    }
+   },
+   "Payment": {
+    "type": "object",
+    "description": "Satu pesanan dilihat sebagai pembayaran",
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "created": {
+      "type": "string"
+     },
+     "paid_at": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "paid",
+       "partial_refund",
+       "refunded",
+       "pending",
+       "expired",
+       "cancelled",
+       "failed",
+       "unpaid"
+      ]
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "midtrans",
+       "midtrans-sandbox",
+       "simulasi",
+       "manual",
+       "-"
+      ]
+     },
+     "ref": {
+      "type": "string",
+      "description": "order_id di Midtrans (kode-waktu)"
+     },
+     "env": {
+      "type": "string"
+     },
+     "total": {
+      "type": "integer"
+     },
+     "fee": {
+      "type": "integer",
+      "description": "Perkiraan MDR QRIS (QRIS_FEE_PERCENT, bawaan 0,7%)"
+     },
+     "refunded": {
+      "type": "integer"
+     },
+     "note": {
+      "type": "string",
+      "description": "Alasan batal atau referensi tandai lunas"
+     },
+     "expiry": {
+      "type": "string"
+     },
+     "contact": {
+      "type": "string"
+     },
+     "print": {
+      "type": "boolean"
+     },
+     "qr_url": {
+      "type": "string",
+      "description": "Alamat gambar QR selama menunggu"
+     }
+    }
+   },
+   "PaymentList": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date"
+     },
+     "to": {
+      "type": "string",
+      "format": "date"
+     },
+     "count": {
+      "type": "integer"
+     },
+     "summary": {
+      "type": "object",
+      "properties": {
+       "paid": {
+        "type": "object",
+        "properties": {
+         "count": {
+          "type": "integer"
+         },
+         "amount": {
+          "type": "integer"
+         }
+        }
+       },
+       "fees": {
+        "type": "integer"
+       },
+       "refunded": {
+        "type": "integer"
+       },
+       "net": {
+        "type": "integer",
+        "description": "paid - fees - refunded"
+       },
+       "pending": {
+        "type": "object",
+        "properties": {
+         "count": {
+          "type": "integer"
+         },
+         "amount": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     },
+     "payments": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+       "$ref": "#/components/schemas/Payment"
+      }
+     }
+    }
+   },
+   "MidtransLookup": {
+    "type": "object",
+    "properties": {
+     "midtrans": {
+      "type": "object",
+      "properties": {
+       "order_id": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "status": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "payment_type": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "issuer": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "acquirer": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "time": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "settled_at": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "expiry": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "amount": {
+        "type": "integer"
+       }
+      }
+     },
+     "payment": {
+      "$ref": "#/components/schemas/Payment"
+     }
+    }
+   },
+   "PaymentSettings": {
+    "type": "object",
+    "properties": {
+     "mode": {
+      "type": "string",
+      "enum": [
+       "midtrans",
+       "simulasi"
+      ]
+     },
+     "env": {
+      "type": "string",
+      "enum": [
+       "sandbox",
+       "production"
+      ]
+     },
+     "has_server_key": {
+      "type": "boolean"
+     },
+     "key_hint": {
+      "type": "string",
+      "example": "…s56W"
+     },
+     "has_signature_key": {
+      "type": "boolean"
+     },
+     "expiry": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 60
+     },
+     "notify_url": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "env"
+      ]
+     }
+    }
+   },
+   "PaymentEvent": {
+    "type": "object",
+    "properties": {
+     "at": {
+      "type": "string"
+     },
+     "ref": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "charge",
+       "notify",
+       "status",
+       "cancel",
+       "refund",
+       "manual"
+      ]
+     },
+     "state": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     }
+    }
+   },
+   "MidtransNotification": {
+    "type": "object",
+    "description": "Dikirim Midtrans. Hanya bidang yang dipakai server yang dicantumkan.",
+    "required": [
+     "order_id",
+     "status_code",
+     "gross_amount",
+     "signature_key"
+    ],
+    "properties": {
+     "order_id": {
+      "type": "string"
+     },
+     "status_code": {
+      "type": "string"
+     },
+     "gross_amount": {
+      "type": "string",
+      "example": "25000.00"
+     },
+     "transaction_status": {
+      "type": "string"
+     },
+     "signature_key": {
+      "type": "string",
+      "description": "SHA512(order_id + status_code + gross_amount + Signature Secret Key, atau server key bila kosong)"
+     }
+    }
+   },
+   "Sales": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "totals": {
+      "type": "object",
+      "properties": {
+       "orders": {
+        "type": "integer"
+       },
+       "paid": {
+        "type": "integer"
+       },
+       "revenue": {
+        "type": "integer"
+       },
+       "photos": {
+        "type": "integer"
+       },
+       "frames": {
+        "type": "integer"
+       },
+       "real_revenue": {
+        "type": "integer"
+       }
+      }
+     },
+     "days": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "date": {
+         "type": "string"
+        },
+        "orders": {
+         "type": "integer"
+        },
+        "paid": {
+         "type": "integer"
+        },
+        "revenue": {
+         "type": "integer"
+        },
+        "photos": {
+         "type": "integer"
+        },
+        "frames": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "hours": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 24,
+      "maxItems": 24
+     },
+     "areas": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "area": {
+         "type": "string"
+        },
+        "photos": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "methods": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "object",
+       "properties": {
+        "paid": {
+         "type": "integer"
+        },
+        "revenue": {
+         "type": "integer"
+        }
+       }
+      }
+     }
+    }
+   },
+   "Summary": {
+    "type": "object",
+    "description": "Angka hari ini, pesanan per jam, 25 pesanan terakhir, status kamera, AI, pembayaran, printer",
+    "additionalProperties": true
+   },
+   "PrintJob": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "code": {
+      "type": "string"
+     },
+     "area": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string",
+      "example": "/api/orders/A2NB7W79/photo/danau.jpg"
+     }
+    }
+   },
+   "PrintState": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "none",
+       "queued",
+       "printing",
+       "done",
+       "error",
+       "expired"
+      ]
+     },
+     "message": {
+      "type": "string"
+     },
+     "ahead": {
+      "type": "integer",
+      "description": "Foto di antrean sebelum pesanan ini"
+     },
+     "printer": {
+      "type": "boolean"
+     }
+    }
+   },
+   "CameraSettings": {
+    "type": "object",
+    "properties": {
+     "source": {
+      "type": "string",
+      "enum": [
+       "kiosk",
+       "rtsp"
+      ]
+     },
+     "rtsp_url": {
+      "type": "string"
+     },
+     "transport": {
+      "type": "string",
+      "enum": [
+       "tcp",
+       "udp"
+      ]
+     },
+     "interval": {
+      "type": "integer"
+     },
+     "mirror": {
+      "type": "boolean"
+     },
+     "keep": {
+      "type": "integer"
+     }
+    }
+   },
+   "CameraStatus": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "at": {
+      "type": "number"
+     },
+     "last_frame": {
+      "type": "number"
+     },
+     "agent_alive": {
+      "type": "boolean"
+     },
+     "frame_age": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    }
+   },
+   "ImageData": {
+    "type": "object",
+    "required": [
+     "area",
+     "image"
+    ],
+    "properties": {
+     "area": {
+      "type": "string",
+      "example": "danau"
+     },
+     "image": {
+      "type": "string",
+      "description": "data:image/jpeg;base64,..."
+     }
+    }
+   },
+   "Ok": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     },
+     "message": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "responses": {
+   "E400": {
+    "description": "Isi permintaan tidak sah",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E401": {
+    "description": "PIN atau token salah",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E402": {
+    "description": "Pesanan belum lunas",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E403": {
+    "description": "Tanda tangan tidak cocok",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E404": {
+    "description": "Tidak ditemukan",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E409": {
+    "description": "Keadaan pesanan tidak mengizinkan aksi ini",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E429": {
+    "description": "Terlalu banyak percobaan atau batas harian tercapai",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E502": {
+    "description": "Midtrans atau OpenAI menolak atau tidak menjawab",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "E503": {
+    "description": "Fitur belum dikonfigurasi di .env",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  }
+ }
+}
