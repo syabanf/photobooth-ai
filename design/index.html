@@ -350,6 +350,10 @@ body.portrait .cetak .l{border-bottom:0}
 .qwait i{width:16px;height:16px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--moss);animation:spin .9s linear infinite}
 .qm .note{display:block;margin-bottom:14px}
 .qm .btn{height:58px;font-size:17px}
+.qm .btn[hidden]{display:none}
+.qm .btn+.btn{margin-top:10px}
+.qm.end .qwait i{display:none}
+.opt:disabled{opacity:.55;cursor:not-allowed}
 .sbx{margin:-6px 0 12px;padding:8px 10px;border-radius:10px;background:var(--sand);font-size:11.5px;line-height:1.45;color:var(--mute);text-align:left;overflow-wrap:anywhere}
 .sbx code{user-select:all;-webkit-user-select:all;color:var(--ink);font-size:11px;cursor:copy}
 .simtag{position:absolute;top:12px;right:14px;font-size:9px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
@@ -618,6 +622,8 @@ body.mobile .btn.sq{width:52px}
     <p class="qwait"><i></i><span id="qWait">Menunggu...</span></p>
     <small class="note" id="qMeta"></small>
     <p class="sbx" id="qSbx" hidden>Sandbox: tempel <code id="qSbxUrl" title="Ketuk untuk menyalin"></code> di simulator.sandbox.midtrans.com, menu QRIS.</p>
+    <button class="btn pri wide" id="qRetry" hidden><i data-ic="qr"></i>Buat QR baru</button>
+    <button class="btn out wide" id="qSim" hidden>Simulasi bayar (uji coba)</button>
     <button class="btn out wide" id="qCancel"><i data-ic="x"></i>Batal</button>
     <span class="simtag">Simulasi</span>
   </div></div>
@@ -783,7 +789,11 @@ function qrReal(el,text){const q=qrcode(0,'M');q.addData(text);q.make();const n=
 /* ---------- AI generatif lewat backend (/api/blend) ----------
    Server memegang kunci OpenAI dan prompt. Tanpa kunci, AI.on tetap false dan halaman memakai hasil compose(). */
 const AI={on:false,done:new Map(),job:new Map(),fail:new Set(),err:''};
-fetch('api/health').then(r=>r.json()).then(j=>{AI.on=!!j.ai;if(j.prices){Object.assign(PRICES,j.prices);rYes();}}).catch(()=>{});
+/* printer: false bila agen printer mati atau printernya galat. Server tak terjangkau = dianggap siap (simulasi). */
+let PRINTER_OK=true;
+const health=()=>fetch('api/health',{cache:'no-store'}).then(r=>r.json()).then(j=>{AI.on=!!j.ai;if(j.prices)Object.assign(PRICES,j.prices);rYes();
+  const p=j.printer!==false,open=$('#bayar').classList.contains('active');if(p!==PRINTER_OK||open){PRINTER_OK=p;if(open&&!S.paid&&!$('#qris').classList.contains('on'))rBayar();}}).catch(()=>{});
+health();
 function aiBlend(c,a){const k=c.id+'|'+a.id;if(!AI.on)return Promise.resolve(null);
   if(!AI.job.has(k))AI.job.set(k,compose(c,a,0,true)
     .then(d=>fetch('api/blend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({area:a.id,image:d})}))
@@ -941,9 +951,11 @@ function magic(on){const el=$('#ai');if(on===el.classList.contains('on'))return;
   if(on){magicI=0;$('#aiTxt').textContent=MAGIC[0];magicT=setInterval(()=>{$('#aiTxt').textContent=MAGIC[++magicI%MAGIC.length];},2200);}}
 /* layar bayar tampil sebelum foto dipilih: contoh tiga latar, satu foto 4R + softcopy */
 const MODES={print:['printer','Cetak 4R + softcopy','Foto keluar dari printer, file lewat QR'],soft:['qr','Softcopy saja','Pindai QR, simpan foto di ponsel']};
-function rBayar(){const pr=S.mode==='print',price=PRICES[S.mode];
+function rBayar(){if(!PRINTER_OK)S.mode='soft';const pr=S.mode==='print',price=PRICES[S.mode];
   $('#orderName').innerHTML=`${ic(MODES[S.mode][0])}${pr?'1 foto + softcopy':'1 foto softcopy'}`;
-  $('#opts').innerHTML=Object.entries(MODES).map(([k,[i,t,d]])=>`<button class="opt${k===S.mode?' on':''}" data-mode="${k}">${ic(i)}<span><b>${t}</b><small>${d}</small></span><em>${rp(PRICES[k])}</em></button>`).join('');
+  $('#opts').innerHTML=Object.entries(MODES).map(([k,[i,t,d]])=>{const off=k==='print'&&!PRINTER_OK;
+    return `<button class="opt${k===S.mode?' on':''}" data-mode="${k}"${off?' disabled':''}>${ic(i)}<span><b>${t}</b><small>${off?'Printer sedang tidak siap. Minta bantuan kru WE.':d}</small></span><em>${rp(PRICES[k])}</em></button>`;}).join('');
+  $('#payBtn').innerHTML=ic('qr')+'Bayar '+rp(price);
   const pk=$('#picked');pk.className='picked n3';
   pk.innerHTML=AREAS.slice(0,3).map((a,i)=>`<div class="frame" style="--r:${[-2,2.5,-1.5][i]}deg"><div class="ph"><img class="bgi" src="img/${a.id}.jpg" alt=""></div>${CAPTION(a)}</div>`).join('');
   $('#sumLines').innerHTML=`<div class="rowl item"><span>${ic('pin')}1 latar pilihan</span><span>${pr?ic('printer')+'4R':ic('download')+'JPG'}</span></div>`;
@@ -968,7 +980,7 @@ function go(id){
     else{CAM.state='loading';rCaps();camStart().then(ok=>{if(run!==runId){if(ok)camStop();return;}
       CAM.state=ok?'on':'demo';if(ok){capT=setInterval(camTick,CAM.every);setTimeout(camTick,1200);}else if(!S.caps.length)S.caps=demoCaps();rCaps();});}}
   if(id==='area'){needCap();rArea();}
-  if(id==='bayar'){if(S.paid)return go('cari');rBayar();}
+  if(id==='bayar'){if(S.paid)return go('cari');rBayar();health();}
   if(id==='cetak'){needCap();S.done=true;const list=S.pick.map(areaOf);
     $('#stack').innerHTML=list.slice(0,3).reverse().map((a,k,arr)=>{const d=arr.length-1-k;
       return `<div class="frame" data-zoom="${a.id}" style="transform:translate(-50%,-50%) translate(${d*30}px,${-d*20}px) rotate(${-2+d*4}deg)">${resPh(S.cap,a,false)}${CAPTION(a)}</div>`;}).join('')+`<span class="tip">${ic('zoom')}Ketuk untuk perbesar</span>`;
@@ -1031,40 +1043,50 @@ async function zoom(id){lbArea=id;const a=areaOf(id),c=S.cap;$('#lbCap').textCon
   $$('#lb .lbp,#lb .lbn').forEach(b=>b.style.display=S.pick.length>1?'':'none');lbShow(true);
   $('#lbImg').src=AI.done.get(c.id+'|'+id)||await compose(c,a);}
 $('#spotYes').onclick=()=>S.paid?pickCap(capOf(spotId)):go('bayar');
-/* pembayaran: server memilih penyedianya (lihat /pengaturan.html).
-   Midtrans: QR dari qr_string Midtrans, kiosk menanyakan status tiap 3 detik sampai lunas atau kedaluwarsa.
-   Simulasi: QR tiruan yang lunas sendiri setelah 7 detik; mengetuk QR mempercepat. Tanpa server: simulasi tanpa softcopy. */
-let payT=null,payTick=null,payGw=null;
-const payStop=()=>{clearTimeout(payT);clearInterval(payTick);$('#qris').classList.remove('on');};
-/* QR Midtrans ditutup atau habis waktunya: batalkan tagihan supaya tidak bisa dibayar setelah tamu pergi.
-   Bila Midtrans menjawab sudah lunas (dibayar tepat sebelum ditutup), lanjut ke layar lunas. */
-async function payAbort(){const o=payGw;payGw=null;payStop();if(!o)return;
-  try{const st=await (await fetch(`api/orders/${o.code}/cancel`,{method:'POST',cache:'no-store'})).json();if(st.status==='paid')payDone(o,true);}catch(e){}}
+/* pembayaran, mengikuti booth virtual-try-on. Server memilih penyedianya dari server key (lihat /pengaturan.html).
+   Midtrans: QR dari qr_string Midtrans, kiosk menanyakan status tiap 3 detik sampai lunas, habis, atau batal.
+   QR habis atau batal: QR hilang, "Buat QR baru" menagih ulang pesanan yang sama (QR lama dibatalkan server).
+   Simulasi (tanpa server key): QR tiruan, lunas lewat tombol "Simulasi bayar". Tanpa server: simulasi tanpa softcopy. */
+let payT=null,payTick=null,payGw=null,payO=null;
+const payClear=()=>{clearInterval(payT);clearInterval(payTick);};
+const payStop=()=>{payClear();$('#qris').classList.remove('on');};
+/* batalkan tagihan Midtrans supaya tidak bisa dibayar setelah tamu pergi. true = ternyata sudah lunas. */
+async function payCancel(o){try{return (await (await fetch(`api/orders/${o.code}/cancel`,{method:'POST',cache:'no-store'})).json()).status==='paid';}catch(e){return false;}}
+async function payAbort(){const o=payGw;payGw=null;payStop();if(o&&await payCancel(o))payDone(o,true);}
+function payEnd(msg){payGw=null;payClear();$('.qm').classList.add('end');$('#qrPay').innerHTML='';$('#qWait').textContent=msg;
+  $('#qMeta').textContent=payO?'Pesanan '+payO.code:'';
+  $('#qSbx').hidden=$('#qSim').hidden=true;$('#qRetry').hidden=false;}
 async function payDone(o,viaGateway){payGw=null;payStop();
   try{S.order=!o?null:viaGateway?await (await fetch('api/orders/'+o.code,{cache:'no-store'})).json():await api(`orders/${o.code}/pay`,{method:'dummy'});}catch(e){S.order=null;}
   if(!$('#bayar').classList.contains('active'))return;
   S.paid=true;$('#paidCode').innerHTML=S.order?ic('receipt')+' '+S.order.code:'Tanpa softcopy (server tidak menjawab)';$('#paid').classList.add('on');
   const run=runId;setTimeout(()=>{if(run===runId&&$('#paid').classList.contains('on'))go('cari');},3500);}
-$('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;let o=null,ch=null,err='';
-  try{o=await api('orders',{areas:[],contact:$('#contact').value,print:S.mode==='print'});ch=await api(`orders/${o.code}/charge`,{});}catch(e){err=e.message;}
-  b.disabled=false;if(!$('#bayar').classList.contains('active'))return;
+$('#payBtn').onclick=async()=>{const b=$('#payBtn');b.disabled=true;let o=null;
+  try{o=await api('orders',{areas:[],contact:$('#contact').value,print:S.mode==='print'});}catch(e){}
+  b.disabled=false;if($('#bayar').classList.contains('active'))payShow(o);};
+async function payShow(o){let ch=null,err='';payO=o;payClear();$('#qRetry').disabled=true;
+  if(o)try{ch=await api(`orders/${o.code}/charge`,{});}catch(e){err=e.message;}
+  $('#qRetry').disabled=false;if(!$('#bayar').classList.contains('active'))return;
   const gw=ch&&ch.provider==='midtrans',tot=o?o.total:PRICES[S.mode];let sec=gw?ch.expires_in:300;
-  $('#qAmt').textContent=rp(tot);$('#qWait').textContent='Menunggu...';$('#qrPay').onclick=null;
+  $('.qm').classList.remove('end');$('#qRetry').hidden=true;$('#qSim').hidden=gw;
+  $('#qAmt').textContent=rp(tot);$('#qWait').textContent='Scan untuk bayar';
   $('.simtag').textContent=gw?(ch.env==='sandbox'?'Sandbox':''):'Simulasi';$('.simtag').hidden=gw&&ch.env!=='sandbox';
   /* sandbox: QR tidak bisa dibayar aplikasi asli, jadi tampilkan URL gambarnya untuk simulator QRIS Midtrans */
   const qu=gw&&ch.qr_url||'';$('#qSbx').hidden=!qu;$('#qSbxUrl').textContent=$('#qSbxUrl').dataset.u=qu;
   const meta=()=>{$('#qMeta').textContent=(o?'Pesanan '+o.code+' · ':'')+'berlaku '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');};
   $('#qris').classList.add('on');
-  if(o&&!ch){$('#qrPay').innerHTML='';$('#qWait').textContent='Tagihan gagal dibuat. Coba lagi.';$('#qMeta').textContent=err;return;} // Midtrans menolak: jangan pura-pura lunas
-  meta();payTick=setInterval(()=>{sec--;meta();if(sec<=0){payAbort();}},1000);
+  if(o&&!ch){payEnd('Tagihan gagal dibuat. Ketuk Buat QR baru.');$('#qMeta').textContent=err;return;} // Midtrans menolak: jangan pura-pura lunas
+  meta();
+  payTick=setInterval(async()=>{if(--sec>0)return meta();const g=payGw;payEnd('QR habis. Ketuk Buat QR baru.');
+    if(g&&await payCancel(g))payDone(g,true);},1000);
   if(gw){payGw=o;qrReal($('#qrPay'),ch.qr_string);
     payT=setInterval(async()=>{try{const st=await (await fetch(`api/orders/${o.code}/status`,{cache:'no-store'})).json();
-      if(st.status==='paid'){$('#qWait').textContent='Terdeteksi...';clearInterval(payT);setTimeout(()=>payDone(o,true),800);}
-      else if(['expire','cancel','deny','failure'].includes(st.pay_state)){payGw=null;payStop();}}catch(e){}},3000);
+      if(st.status==='paid'){$('#qWait').textContent='Terdeteksi...';payClear();setTimeout(()=>payDone(o,true),800);}
+      else if(['expire','cancel','deny','failure'].includes(st.pay_state))payEnd(st.pay_state==='expire'?'QR habis. Ketuk Buat QR baru.':'QR batal. Ketuk Buat QR baru.');}catch(e){}},3000);
     return;}
-  qrReal($('#qrPay'),'WE-DUSUN-BAMBU|SIMULASI|'+(o?o.code:'-')+'|'+tot);
-  payT=setTimeout(()=>{$('#qWait').textContent='Terdeteksi...';payT=setTimeout(()=>payDone(o),1200);},7000);
-  $('#qrPay').onclick=()=>{clearTimeout(payT);payDone(o);};};
+  qrReal($('#qrPay'),'WE-DUSUN-BAMBU|SIMULASI|'+(o?o.code:'-')+'|'+tot);}
+$('#qSim').onclick=()=>{$('#qSim').hidden=true;$('#qWait').textContent='Terdeteksi...';payClear();setTimeout(()=>payDone(payO),800);};
+$('#qRetry').onclick=()=>payShow(payO);
 $('#qCancel').onclick=payAbort;
 $('#qSbxUrl').onclick=async e=>{const el=e.currentTarget,u=el.dataset.u;try{await navigator.clipboard.writeText(u);el.textContent='Tersalin';setTimeout(()=>{el.textContent=u;},1500);}catch(err){}};
 $('#codeGo').onclick=async()=>{const code=$('#codeIn').value.trim().toUpperCase(),er=$('#codeErr');er.textContent='';

@@ -80,11 +80,12 @@
 - Mengikuti panduan "WE Mascot Character": logo, Mounty, pelangi pastel, ilustrasi datar. Aset hasil potong dari PDF ada di `design/img/brand/`.
 
 ## Pesanan dan pembayaran
-- Penyedia diatur di `/pengaturan.html`, bagian Pembayaran (PIN `ADMIN_PIN`):
-  - **Simulasi**: QR tiruan yang lunas sendiri setelah 7 detik. Tidak ada uang yang ditagih. Bawaan bila `.env` tidak memilih Midtrans.
-  - **Midtrans QRIS**: tagihan QRIS lewat Midtrans Core API (`/v2/charge`, `payment_type=qris`). Pilih Sandbox untuk uji coba tanpa uang sungguhan, Production untuk menagih sungguhan.
-- Nilai bawaan datang dari `.env`: `PAYMENT_MODE=midtrans` plus `MIDTRANS_ENV`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_MERCHANT_ID`, `MIDTRANS_NOTIFY_URL`. Tombol Simpan di halaman pengaturan menimpanya lewat `data/payment.json` (mode 600). Tombol "Pakai bawaan .env" menghapus file itu dan kembali ke nilai `.env`.
-- Server key tidak pernah dikirim utuh ke browser. Server key sandbox harus diawali `SB-Mid-server-`, production `Mid-server-`. Tombol "Uji kunci" memastikan Midtrans menerima kuncinya.
+- Setup mengikuti booth virtual-try-on (`photobooth-try-on-app`). Di `/pengaturan.html`, bagian Pembayaran (PIN `ADMIN_PIN`), tempel server key sekali:
+  - Tanpa server key: QR simulasi. Tidak ada uang yang ditagih, dan tamu melunasi lewat tombol "Simulasi bayar (uji coba)".
+  - Key `SB-Mid-server-...`: Midtrans sandbox, tanpa uang sungguhan. Key `Mid-server-...`: production, menagih sungguhan. Lingkungan mengikuti awalan key, jadi tidak ada pilihan terpisah.
+  - Key disimpan di `data/payment.json` (mode 600). Browser hanya melihat empat karakter terakhirnya. "Uji kunci" menanyakan order acak ke Midtrans: 404 berarti key diterima, 401 ditolak. "Hapus key" mengembalikan kiosk ke QR simulasi.
+- Nilai bawaan dari `.env`: `PAYMENT_MODE=midtrans` dengan `MIDTRANS_SERVER_KEY`, plus `MIDTRANS_SIGNATURE_KEY` dan `MIDTRANS_NOTIFY_URL` (opsional). Simpanan di halaman pengaturan menimpanya. "Pakai bawaan .env" menghapus `data/payment.json`.
+- Alur kiosk: tamu memilih "Cetak 4R + softcopy" atau "Softcopy saja", lalu menekan "Bayar Rp ...". Opsi Cetak tertutup bila agen printer mati atau printernya galat (`printer` di `/api/health`). QR tampil dengan hitung mundur "berlaku mm:ss". QR yang habis atau dibatalkan Midtrans hilang dari layar, diganti "QR habis. Ketuk Buat QR baru." Tombol itu menagih ulang pesanan yang sama, dan server membatalkan QR lama. "Batal" membatalkan tagihan di Midtrans supaya tidak bisa dibayar setelah tamu pergi.
 - Kiosk menanyakan `GET /api/orders/<kode>/status` tiap 3 detik selama QR tampil, dan server meneruskan pertanyaan itu ke Midtrans. Jadi kiosk di jaringan lokal tetap jalan tanpa webhook. Server bertanya ke Midtrans paling sering sekali per 2 detik per pesanan, berapa pun tab kiosk yang terbuka.
 - Pemeriksa berkala: tiap menit server mengecek ke Midtrans semua pesanan yang masih menunggu (24 jam terakhir, paling banyak 20). Tamu yang membayar lalu browser kiosk tertutup tetap tercatat lunas, dan QR yang kedaluwarsa atau dibatalkan dari dashboard ikut tercatat.
 - Tagihan memuat `item_details` ("Foto 4R + softcopy") supaya terbaca di dashboard Midtrans. Harga item sama dengan `gross_amount`.
@@ -96,7 +97,9 @@
     2. Notification URL di `/pengaturan.html` atau `MIDTRANS_NOTIFY_URL`: server mengirim header `X-Override-Notification` di setiap tagihan, jadi webhook tagihan dari server ini pergi ke URL itu dan URL dashboard diabaikan. Pakai ini bila server produksi dan server LAN berbagi satu akun Midtrans.
   - Alamatnya harus `https://` dengan domain publik dan sertifikat sah, misalnya `https://photobooth.reddie.id/api/payment/notify`. Midtrans tidak bisa menjangkau localhost, IP LAN, `.local`, atau sertifikat CA lokal. Server LAN cukup mengandalkan kiosk dan pemeriksa berkala.
   - Midtrans menunggu 15 detik. Jawaban 2xx dianggap berhasil. Selain itu Midtrans mengulang paling banyak lima kali (2 menit, 10 menit, 30 menit, 1,5 jam, 3,5 jam). Redirect 301/302 tidak diikuti, 307/308 diikuti.
-  - Server memeriksa tanda tangan SHA512, lalu memastikan status lewat `GET /v2/<order_id>/status` (batas 8 detik; bila gagal, isi webhook yang sah dipakai). Tanda tangan salah dijawab 401.
+  - Server memeriksa `signature_key` = SHA512(order_id + status_code + gross_amount + key). Key-nya Signature Secret Key bila diisi di kartu Notifikasi pembayaran (atau `MIDTRANS_SIGNATURE_KEY`), selain itu server key. Sejak 28 Oktober 2026 Midtrans menandatangani dengan Signature Secret Key, yang nilainya sama dengan server key sampai salah satunya dibuat ulang. Tanda tangan salah dijawab 403.
+  - Isi webhook tidak dipercaya. Server memastikan status lewat `GET /v2/<order_id>/status` (batas 8 detik). Bila Get Status gagal, server menjawab 502 dan Midtrans mengirim ulang nanti.
+  - Kartu Notifikasi pembayaran di `/pengaturan.html` menampilkan alamat webhook server ini untuk disalin ke dashboard.
   - order_id yang tidak dikenal (misalnya "Test notification" dari dashboard) dijawab 200 supaya Midtrans tidak mengulang.
   - Notifikasi bisa datang dobel atau tidak berurutan. Status akhir (lunas, refund, batal, kedaluwarsa, nominal beda) tidak mundur ke pending, dan notifikasi dobel tidak mengubah apa pun.
   - Midtrans tidak mendukung header kustom untuk webhook. Daftar IP pengirimnya ada di `docs.midtrans.com/docs/ip-address`, tetapi Midtrans menyarankan memeriksa tanda tangan, bukan memblokir IP.

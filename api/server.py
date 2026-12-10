@@ -15,8 +15,8 @@ Pesanan:
   GET  /api/orders/<kode>/status       status bayar; pesanan Midtrans yang masih menunggu dicek ke Midtrans
   POST /api/orders/<kode>/pay          {"method":"dummy"}   -> status "paid" (hanya mode simulasi)
   POST /api/payment/notify             webhook Midtrans (tanda tangan SHA512 diperiksa)
-  GET  /api/payment/settings           (header X-Admin-Pin) mode, lingkungan, kunci server disamarkan
-  POST /api/payment/settings           (header X-Admin-Pin) simpan
+  GET  /api/payment/settings           (header X-Admin-Pin) mode dan lingkungan dari server key, 4 karakter terakhirnya
+  POST /api/payment/settings           (header X-Admin-Pin) {"server_key","signature_key","expiry","notify_url"}; null menghapus key
   POST /api/orders/<kode>/cancel       batalkan QRIS yang belum dibayar (kiosk menutup layar QR)
   POST /api/admin/orders/<kode>/refund (header X-Admin-Pin) refund penuh pesanan Midtrans yang lunas
   GET  /api/payment/events             (header X-Admin-Pin) 50 catatan terakhir: tagihan, webhook, status, batal, refund
@@ -187,17 +187,17 @@ def cap_prune(keep):
 
 
 # ---------- pembayaran ----------
-# mode "simulasi" = layar QRIS tiruan yang lunas sendiri; "midtrans" = QRIS asli lewat Midtrans Core API.
-# env "sandbox" = akun uji Midtrans (tidak ada uang sungguhan), "production" = menagih uang sungguhan.
-# Nilai bawaan dibaca dari .env (MIDTRANS_*). Simpanan di halaman pengaturan (data/payment.json) menimpanya.
-PAY_DEFAULT = {"mode": "midtrans" if PAYMENT_MODE == "midtrans" else "simulasi",
-               "env": "production" if os.environ.get("MIDTRANS_ENV", "").strip() == "production" else "sandbox",
-               "server_key": os.environ.get("MIDTRANS_SERVER_KEY", "").strip(),
-               "client_key": os.environ.get("MIDTRANS_CLIENT_KEY", "").strip(),
-               "merchant_id": os.environ.get("MIDTRANS_MERCHANT_ID", "").strip(), "expiry": 15,
+# Server key Midtrans menentukan semuanya, sama seperti booth virtual-try-on: tanpa key = QRIS simulasi,
+# key "SB-Mid-server-" = sandbox (tanpa uang sungguhan), key "Mid-server-" = production.
+# Signature secret key (opsional) memeriksa webhook; selama kosong, server key yang dipakai, sesuai Midtrans.
+# Nilai bawaan dari .env (MIDTRANS_SERVER_KEY dipakai bila PAYMENT_MODE=midtrans). Simpanan di halaman
+# pengaturan (data/payment.json, mode 600) menimpanya.
+PAY_DEFAULT = {"server_key": os.environ.get("MIDTRANS_SERVER_KEY", "").strip() if PAYMENT_MODE == "midtrans" else "",
+               "signature_key": os.environ.get("MIDTRANS_SIGNATURE_KEY", "").strip(), "expiry": 15,
                "notify_url": os.environ.get("MIDTRANS_NOTIFY_URL", "").strip()}
 MIDTRANS_BASE = {"sandbox": "https://api.sandbox.midtrans.com", "production": "https://api.midtrans.com"}
-KEY_PREFIX = {"sandbox": "SB-Mid-", "production": "Mid-"}
+SERVER_KEY = re.compile(r"^(SB-)?Mid-server-[A-Za-z0-9_-]{8,}$")
+SIGNATURE_KEY = re.compile(r"^[A-Za-z0-9_-]{16,200}$")
 PAID_STATES = ("settlement", "capture")
 DEAD_STATES = ("expire", "cancel", "deny", "failure")
 
@@ -209,60 +209,49 @@ def pay_load():
             cfg.update({k: v for k, v in json.load(f).items() if k in PAY_DEFAULT})
     except (OSError, ValueError):
         pass
+    key = cfg["server_key"]
+    cfg["mode"] = "midtrans" if key else "simulasi"
+    cfg["env"] = "production" if key and not key.startswith("SB-") else "sandbox"
     return cfg
 
 
 def pay_save(cfg):
     tmp = PAY_FILE + ".tmp"
     with open(tmp, "w") as f:
-        json.dump(cfg, f)
+        json.dump({k: cfg[k] for k in PAY_DEFAULT}, f)
     os.chmod(tmp, 0o600)
     os.replace(tmp, PAY_FILE)
 
 
-def mask(key):
-    return key[:len(key.split("-")[0]) + 5] + "••••" + key[-4:] if len(key) > 12 else ("••••" if key else "")
-
-
 def pay_public(cfg):
-    """Pengaturan untuk browser admin: kunci server tidak pernah dikirim utuh."""
-    return dict(cfg, server_key=mask(cfg["server_key"]), has_server_key=bool(cfg["server_key"]),
-                source="admin" if os.path.exists(PAY_FILE) else "env")
+    """Pengaturan untuk browser admin: key tidak pernah dikirim, hanya empat karakter terakhir server key."""
+    return {"mode": cfg["mode"], "env": cfg["env"], "has_server_key": bool(cfg["server_key"]),
+            "key_hint": "…" + cfg["server_key"][-4:] if cfg["server_key"] else "",
+            "has_signature_key": bool(cfg["signature_key"]), "expiry": cfg["expiry"], "notify_url": cfg["notify_url"],
+            "source": "admin" if os.path.exists(PAY_FILE) else "env"}
 
 
 def pay_validate(req, old):
+    """Hanya kolom yang dikirim yang berubah. null menghapus key."""
     cfg = dict(old)
-    if req.get("mode") not in ("simulasi", "midtrans"):
-        raise ValueError("mode pembayaran harus simulasi atau midtrans")
-    if req.get("env") not in ("sandbox", "production"):
-        raise ValueError("lingkungan harus sandbox atau production")
-    cfg["mode"], cfg["env"] = req["mode"], req["env"]
-    pre = KEY_PREFIX[cfg["env"]]
-    sk = str(req.get("server_key") or "").strip()
-    if sk and "•" not in sk:  # kolom kosong atau masih berisi versi samaran = kunci lama dipakai
-        if not re.match(r"^[A-Za-z0-9_\-:]{10,120}$", sk) or not sk.startswith(pre + "server-"):
-            raise ValueError("server key %s harus diawali %sserver-" % (cfg["env"], pre))
-        cfg["server_key"] = sk
-    elif cfg["server_key"] and not cfg["server_key"].startswith(pre + "server-"):
-        raise ValueError("server key tersimpan bukan untuk %s, isi ulang server key" % cfg["env"])
-    ck = str(req.get("client_key") or "").strip()
-    if ck and not (re.match(r"^[A-Za-z0-9_\-:]{10,120}$", ck) and ck.startswith(pre + "client-")):
-        raise ValueError("client key %s harus diawali %sclient-" % (cfg["env"], pre))
-    cfg["client_key"] = ck
-    mid = str(req.get("merchant_id") or "").strip()
-    if mid and not re.match(r"^[A-Za-z0-9]{4,20}$", mid):
-        raise ValueError("merchant ID hanya huruf dan angka")
-    cfg["merchant_id"] = mid
-    cfg["expiry"] = max(5, min(60, int(req.get("expiry") or 15)))
-    # Midtrans hanya mengirim webhook ke https publik dengan sertifikat sah: tolak localhost, IP LAN, dan .local
-    url = str(req.get("notify_url") or "").strip()
-    host = urllib.parse.urlsplit(url).hostname or ""
-    if url and (not url.startswith("https://") or len(url) > 255 or "," in url or host == "localhost"
-                or host.endswith((".local", ".lan", ".test")) or re.match(r"^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.", host)):
-        raise ValueError("notification URL harus https:// dengan domain publik")
-    cfg["notify_url"] = url
-    if cfg["mode"] == "midtrans" and not cfg["server_key"]:
-        raise ValueError("isi server key Midtrans dulu")
+    for field, rx, msg in (
+            ("server_key", SERVER_KEY, 'server key Midtrans diawali "SB-Mid-server-" (sandbox) atau "Mid-server-" (production)'),
+            ("signature_key", SIGNATURE_KEY, "signature secret key tidak dikenal, salin ulang dari dashboard Midtrans: Settings, Access Keys")):
+        if field in req:
+            value = "" if req[field] is None else str(req[field]).strip()
+            if req[field] is not None and not rx.match(value):
+                raise ValueError(msg)
+            cfg[field] = value
+    if "expiry" in req:
+        cfg["expiry"] = max(5, min(60, int(req["expiry"] or 15)))
+    if "notify_url" in req:
+        # Midtrans hanya mengirim webhook ke https publik dengan sertifikat sah: tolak localhost, IP LAN, dan .local
+        url = str(req["notify_url"] or "").strip()
+        host = urllib.parse.urlsplit(url).hostname or ""
+        if url and (not url.startswith("https://") or len(url) > 255 or "," in url or host == "localhost"
+                    or host.endswith((".local", ".lan", ".test")) or re.match(r"^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.", host)):
+            raise ValueError("notification URL harus https:// dengan domain publik")
+        cfg["notify_url"] = url
     return cfg
 
 
@@ -755,6 +744,7 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/health":
             return self.send(200, {"ok": True, "ai": bool(KEY), "used": used(), "limit": DAILY_LIMIT,
                                    "model": MODEL, "payment": pay_load()["mode"],
+                                   "printer": print_alive() and PRINT_STATUS["state"] == "ok",
                                    "prices": {"print": PRICE_PRINT, "soft": PRICE_SOFT}})
         if path == "/api/camera":
             cfg = cam_load()
@@ -899,7 +889,7 @@ class H(BaseHTTPRequestHandler):
             except (ValueError, TypeError) as e:
                 return self.send(400, {"error": str(e)})
             pay_save(cfg)
-            return self.send(200, {"settings": pay_public(cfg)})
+            return self.send(200, {"settings": pay_public(pay_load())})
         if path == "/api/payment/reset":
             if not self.admin():
                 return
@@ -973,6 +963,7 @@ class H(BaseHTTPRequestHandler):
         body = {"payment_type": "qris", "transaction_details": {"order_id": ref, "gross_amount": row["total"]},
                 "item_details": [{"id": "foto-4r", "name": "Foto 4R + softcopy x%d%s" % (n, " + bingkai" if row["frame"] else ""),
                                   "price": row["total"], "quantity": 1}],  # jumlah item harus sama dengan gross_amount
+                "qris": {"acquirer": "gopay"},
                 "custom_expiry": {"expiry_duration": cfg["expiry"], "unit": "minute"}}
         # URL webhook per server menggantikan URL di dashboard, jadi beberapa server bisa berbagi satu akun Midtrans
         hdr = {"X-Override-Notification": cfg["notify_url"]} if cfg["notify_url"] else None
@@ -1003,22 +994,26 @@ class H(BaseHTTPRequestHandler):
         self.send(200, status_json(mt_sync(row, pay_load())))
 
     def notify(self, req):
-        """Webhook Midtrans. Tanda tangan = SHA512(order_id + status_code + gross_amount + server key)."""
+        """Webhook Midtrans. Tanda tangan = SHA512(order_id + status_code + gross_amount + signature secret key,
+        atau server key bila signature key belum diisi). Isi webhook tidak dipercaya: Get Status yang menentukan,
+        karena Midtrans bisa mengulang atau mengirim notifikasi tidak berurutan."""
         cfg = pay_load()
         ref = str(req.get("order_id", ""))
-        raw = ref + str(req.get("status_code", "")) + str(req.get("gross_amount", "")) + cfg["server_key"]
+        raw = ref + str(req.get("status_code", "")) + str(req.get("gross_amount", "")) + (cfg["signature_key"] or cfg["server_key"])
         sig = hashlib.sha512(raw.encode()).hexdigest()
-        if not cfg["server_key"] or not hmac.compare_digest(sig, str(req.get("signature_key", ""))):
+        if not cfg["server_key"] or not hmac.compare_digest(sig, str(req.get("signature_key", "")).lower()):
             print("midtrans webhook tanda tangan salah", ref, flush=True)
-            return self.send(401, {"error": "tanda tangan tidak sah"})
+            return self.send(403, {"error": "tanda tangan notifikasi tidak cocok"})
         pay_log(ref, "notify", req)
         with db() as c:
             known = c.execute("SELECT 1 FROM orders WHERE pay_ref=?", (ref,)).fetchone()
         if not known:  # misalnya "Test notification" dari dashboard: jawab 200 supaya Midtrans tidak mengulang
             return self.send(200, {"ok": False, "message": "order_id tidak dikenal"})
-        # sesuai saran Midtrans: pastikan lewat GET status. Midtrans menunggu 15 detik, jadi batas 8 detik;
-        # bila gagal, isi webhook yang tanda tangannya sah tetap dipakai.
-        row = apply_status(ref, mt_status(cfg, ref, timeout=8) or req)
+        # Midtrans menunggu 15 detik, jadi batas 8 detik. Gagal = 502, Midtrans mengirim ulang nanti.
+        tx = mt_status(cfg, ref, timeout=8)
+        if not tx:
+            return self.send(502, {"error": "Get Status Midtrans gagal, kirim ulang nanti"})
+        row = apply_status(ref, tx)
         self.send(200, {"ok": True, "status": row["status"], "pay_state": row["pay_state"]})
 
     def cancel(self, code):
@@ -1064,8 +1059,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(502, {"error": "Midtrans tidak bisa dihubungi (%s)" % type(e).__name__})
         code = str(j.get("status_code") or st)
         if code in ("401", "403"):
-            return self.send(200, {"ok": False, "message": "Kunci ditolak Midtrans. Periksa server key dan lingkungan (sandbox/production)."})
-        return self.send(200, {"ok": True, "message": "Kunci diterima Midtrans %s." % cfg["env"]})
+            return self.send(200, {"ok": False, "message": "Midtrans menolak key ini. Salin ulang server key dari dashboard Midtrans."})
+        return self.send(200, {"ok": True, "message": "Midtrans menerima key ini (%s)." % cfg["env"]})
 
     def add_photo(self, code, req):
         row = self.get_order(code)
