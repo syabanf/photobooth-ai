@@ -3,7 +3,7 @@
  "info": {
   "title": "WE Photo Studio Dusun Bambu API",
   "version": "1.0.0",
-  "description": "Backend photobooth: pesanan, pembayaran QRIS Midtrans, admin pembayaran, printer DNP, kamera RTSP, dan AI penyatu foto. Endpoint admin memakai header X-Admin-Pin (8 PIN salah dalam 5 menit = 429). Agen kamera dan printer memakai header X-Camera-Token."
+  "description": "Backend photobooth: pesanan, pembayaran QRIS Midtrans, admin pembayaran, bantuan petugas, printer DNP, kamera RTSP, dan AI penyatu foto. Endpoint admin memakai header X-Admin-Pin (8 PIN salah dalam 5 menit = 429). Agen kamera dan printer memakai header X-Camera-Token."
  },
  "servers": [
   {
@@ -23,6 +23,9 @@
   },
   {
    "name": "Webhook"
+  },
+  {
+   "name": "Bantuan"
   },
   {
    "name": "Admin pembayaran"
@@ -1921,6 +1924,421 @@
      }
     }
    }
+  },
+  "/api/help": {
+   "post": {
+    "tags": [
+     "Bantuan"
+    ],
+    "summary": "Minta bantuan petugas",
+    "description": "Dari tombol Bantuan Petugas di kiosk. Server melengkapi konteks sendiri. Satu permintaan terbuka per booth dan kategori: menekan lagi mengembalikan permintaan yang sama (200). Lebih dari 30 permintaan baru dalam 10 menit dijawab 429.",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "category"
+        ],
+        "properties": {
+         "category": {
+          "type": "string",
+          "enum": [
+           "screen",
+           "payment",
+           "photo",
+           "print"
+          ]
+         },
+         "screen": {
+          "type": "string"
+         },
+         "code": {
+          "type": "string",
+          "pattern": "^[A-Z2-9]{8}$"
+         },
+         "booth": {
+          "type": "string"
+         }
+        }
+       },
+       "example": {
+        "category": "payment",
+        "screen": "bayar",
+        "code": "A2NB7W79"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Permintaan baru",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Help"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Permintaan terbuka yang sama",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Help"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "429": {
+      "$ref": "#/components/responses/E429"
+     }
+    }
+   }
+  },
+  "/api/help/{id}": {
+   "get": {
+    "tags": [
+     "Bantuan"
+    ],
+    "summary": "Status permintaan bantuan",
+    "description": "Kiosk bertanya tiap 3 detik.",
+    "security": [],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 12
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Help"
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
+  },
+  "/api/admin/help": {
+   "get": {
+    "tags": [
+     "Bantuan"
+    ],
+    "summary": "Antrean bantuan",
+    "description": "100 permintaan terbaru dengan konteks dan riwayat, plus denyut kiosk.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "open",
+        "done",
+        "all"
+       ],
+       "default": "open"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Help"
+           }
+          },
+          "kiosks": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Kiosk"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/admin/help/{id}": {
+   "post": {
+    "tags": [
+     "Bantuan"
+    ],
+    "summary": "Terima, tandai ditangani, atau selesaikan",
+    "description": "accept: waiting ke accepted. handle: waiting/accepted ke handling. resolve: belum selesai ke done. Nama petugas wajib dan tercatat di riwayat.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 12
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "action",
+         "staff"
+        ],
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "accept",
+           "handle",
+           "resolve"
+          ]
+         },
+         "staff": {
+          "type": "string",
+          "example": "Rina"
+         },
+         "note": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Antrean terbuka terbaru",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Help"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     },
+     "409": {
+      "$ref": "#/components/responses/E409"
+     }
+    }
+   }
+  },
+  "/api/kiosk/beat": {
+   "post": {
+    "tags": [
+     "Bantuan"
+    ],
+    "summary": "Denyut kiosk",
+    "description": "Kiosk mengirim tiap 10 detik. Jawaban `reload: true` muncul sekali setelah operator meminta muat ulang.",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "booth": {
+          "type": "string"
+         },
+         "screen": {
+          "type": "string"
+         },
+         "code": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "reload": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/E400"
+     }
+    }
+   }
+  },
+  "/api/admin/kiosks": {
+   "get": {
+    "tags": [
+     "Bantuan"
+    ],
+    "summary": "Denyut terakhir tiap kiosk",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Kiosk"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     }
+    }
+   }
+  },
+  "/api/admin/kiosks/{booth}/reload": {
+   "post": {
+    "tags": [
+     "Bantuan"
+    ],
+    "summary": "Muat ulang kiosk",
+    "description": "Kiosk memuat ulang halaman pada denyut berikutnya dan memulihkan pesanan lunas yang belum dicetak. Kiosk yang macet total tidak berdenyut, jadi perintah ini tidak sampai.",
+    "security": [
+     {
+      "AdminPin": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "booth",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "example": "Booth 01"
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "staff": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Berhasil",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Kiosk"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/E401"
+     },
+     "404": {
+      "$ref": "#/components/responses/E404"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -1982,6 +2400,11 @@
      "printer": {
       "type": "boolean",
       "description": "Agen printer hidup dan printer siap"
+     },
+     "booth": {
+      "type": "string",
+      "example": "Booth 01",
+      "description": "BOOTH_ID di .env; dipakai kiosk untuk denyut dan bantuan"
      },
      "prices": {
       "type": "object",
@@ -2666,6 +3089,111 @@
      },
      "message": {
       "type": "string"
+     }
+    }
+   },
+   "Help": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "created": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "booth": {
+      "type": "string",
+      "example": "Booth 01"
+     },
+     "category": {
+      "type": "string",
+      "enum": [
+       "screen",
+       "payment",
+       "photo",
+       "print"
+      ]
+     },
+     "label": {
+      "type": "string",
+      "example": "Masalah pembayaran"
+     },
+     "screen": {
+      "type": "string",
+      "example": "bayar",
+      "description": "Layar kiosk saat tombol ditekan"
+     },
+     "code": {
+      "type": "string",
+      "description": "Kode pesanan aktif, kosong bila belum ada"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "waiting",
+       "accepted",
+       "handling",
+       "done"
+      ]
+     },
+     "staff": {
+      "type": "string"
+     },
+     "context": {
+      "type": "object",
+      "description": "Hanya di daftar admin: keadaan pesanan, kamera, printer, dan tugas cetak yang dicatat server saat permintaan dibuat"
+     },
+     "log": {
+      "type": "array",
+      "description": "Hanya di daftar admin: riwayat tindakan",
+      "items": {
+       "type": "object",
+       "properties": {
+        "at": {
+         "type": "string"
+        },
+        "actor": {
+         "type": "string"
+        },
+        "action": {
+         "type": "string"
+        },
+        "note": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   },
+   "Kiosk": {
+    "type": "object",
+    "properties": {
+     "booth": {
+      "type": "string"
+     },
+     "age": {
+      "type": "integer",
+      "description": "Detik sejak denyut terakhir"
+     },
+     "alive": {
+      "type": "boolean",
+      "description": "false bila lebih dari 30 detik tanpa denyut"
+     },
+     "screen": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     },
+     "reload": {
+      "type": "boolean",
+      "description": "Perintah muat ulang menunggu denyut berikutnya"
      }
     }
    }

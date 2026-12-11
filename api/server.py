@@ -51,6 +51,15 @@ Printer foto (printer/agent.py di komputer yang tersambung kabel USB ke printer,
   GET  /api/orders/<kode>/print        status cetak untuk layar Cetak
   POST /api/admin/orders/<kode>/print  (header X-Admin-Pin) cetak ulang foto pesanan
 
+Bantuan petugas dan denyut kiosk:
+  POST /api/help                       {"category":"screen|payment|photo|print","screen":"..","code":"..","booth":".."}
+  GET  /api/help/<id>                  status permintaan untuk kiosk
+  GET  /api/admin/help?status=open|done|all  (header X-Admin-Pin) antrean bantuan + riwayat tindakan
+  POST /api/admin/help/<id>            (header X-Admin-Pin) {"action":"accept|handle|resolve","staff":"..","note":".."}
+  POST /api/kiosk/beat                 {"booth":"..","screen":"..","code":".."} tiap 10 detik; jawabannya bisa {"reload":true}
+  GET  /api/admin/kiosks               (header X-Admin-Pin) denyut terakhir tiap kiosk
+  POST /api/admin/kiosks/<booth>/reload (header X-Admin-Pin) muat ulang kiosk tanpa menghapus pesanan
+
 Data: SQLite di /data/photobooth.db, foto pesanan di /data/orders/<kode>/<area>.jpg,
 cache AI di /data/ai/<sha256>.jpg, hitungan AI harian di /data/ai/count-YYYYMMDD.txt,
 pengaturan kamera di /data/camera.json, frame kamera di /data/captures/<id>.jpg,
@@ -200,7 +209,7 @@ def cap_prune(keep):
 # Nilai bawaan dari .env (MIDTRANS_SERVER_KEY dipakai bila PAYMENT_MODE=midtrans). Simpanan di halaman
 # pengaturan (data/payment.json, mode 600) menimpanya.
 PAY_DEFAULT = {"server_key": os.environ.get("MIDTRANS_SERVER_KEY", "").strip() if PAYMENT_MODE == "midtrans" else "",
-               "signature_key": os.environ.get("MIDTRANS_SIGNATURE_KEY", "").strip(), "expiry": 15,
+               "signature_key": os.environ.get("MIDTRANS_SIGNATURE_KEY", "").strip(), "expiry": 5,
                "notify_url": os.environ.get("MIDTRANS_NOTIFY_URL", "").strip()}
 MIDTRANS_BASE = {"sandbox": "https://api.sandbox.midtrans.com", "production": "https://api.midtrans.com"}
 SERVER_KEY = re.compile(r"^(SB-)?Mid-server-[A-Za-z0-9_-]{8,}$")
@@ -250,7 +259,7 @@ def pay_validate(req, old):
                 raise ValueError(msg)
             cfg[field] = value
     if "expiry" in req:
-        cfg["expiry"] = max(5, min(60, int(req["expiry"] or 15)))
+        cfg["expiry"] = max(5, min(60, int(req["expiry"] or 5)))
     if "notify_url" in req:
         # Midtrans hanya mengirim webhook ke https publik dengan sertifikat sah: tolak localhost, IP LAN, dan .local
         url = str(req["notify_url"] or "").strip()
@@ -560,6 +569,14 @@ with db() as _c:
                " state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, message TEXT)")
     _c.execute("CREATE INDEX IF NOT EXISTS prints_state ON prints(state, id)")
     _c.execute("CREATE INDEX IF NOT EXISTS prints_code ON prints(code)")
+    # bantuan petugas: waiting -> accepted -> handling -> done. context = keadaan pesanan, kamera, printer saat diminta
+    _c.execute("CREATE TABLE IF NOT EXISTS help (id INTEGER PRIMARY KEY, created TEXT NOT NULL, updated TEXT NOT NULL,"
+               " booth TEXT NOT NULL, category TEXT NOT NULL, screen TEXT, code TEXT, status TEXT NOT NULL,"
+               " staff TEXT, context TEXT)")
+    # siapa melakukan apa dan kapan: tindakan bantuan (target help:<id>) dan muat ulang kiosk (target kiosk:<booth>)
+    _c.execute("CREATE TABLE IF NOT EXISTS ops_log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL,"
+               " action TEXT NOT NULL, target TEXT NOT NULL, note TEXT)")
+    _c.execute("CREATE INDEX IF NOT EXISTS ops_log_target ON ops_log(target)")
 
 
 def now():
@@ -685,6 +702,68 @@ def print_summary():
     return dict(s, alive=print_alive(), counts=counts, last_error=dict(last) if last else None)
 
 
+# ---------- bantuan petugas dan denyut kiosk ----------
+BOOTH_ID = (os.environ.get("BOOTH_ID") or "Booth 01").strip()[:40]
+R_BOOTH = re.compile(r"^[A-Za-z0-9 _.-]{1,40}$")
+R_CODE = re.compile(r"^[A-Z2-9]{8}$")
+HELP_CATS = {"screen": "Layar tidak merespons", "payment": "Masalah pembayaran", "photo": "Masalah foto / AI",
+             "print": "Masalah cetak"}
+HELP_MOVES = {"accept": (("waiting",), "accepted"), "handle": (("waiting", "accepted"), "handling"),
+              "resolve": (("waiting", "accepted", "handling"), "done")}
+HELP_RECENT = []  # waktu permintaan baru, untuk membatasi banjir permintaan dari jaringan booth
+KIOSKS = {}  # booth -> denyut terakhir: at, screen, code, reload
+KIOSK_DEAD = 30  # kiosk berdenyut tiap 10 detik; diam lebih dari ini = tidak merespons
+
+
+def ops_log(c, actor, action, target, note=""):
+    c.execute("INSERT INTO ops_log(at, actor, action, target, note) VALUES(?,?,?,?,?)",
+              (now(), actor[:40], action, target, note[:300]))
+
+
+def help_context(code):
+    """Keadaan yang dicatat server sendiri saat tamu meminta bantuan, supaya petugas tidak perlu bertanya."""
+    ctx = {"camera": cam_status(), "printer": {k: v for k, v in PRINT_STATUS.items() if k != "seen"}}
+    ctx["printer"]["alive"] = print_alive()
+    if code:
+        with db() as c:
+            r = c.execute("SELECT * FROM orders WHERE code=?", (code,)).fetchone()
+        if r:
+            ctx["order"] = {"code": code, "status": r["status"], "pay_state": r["pay_state"] or "",
+                            "pay_ref": r["pay_ref"] or "", "total": r["total"], "print": bool(r["with_print"])}
+            ctx["print_job"] = print_json(code)
+    return ctx
+
+
+def help_json(r, log=None):
+    j = {"id": r["id"], "created": r["created"], "updated": r["updated"], "booth": r["booth"], "category": r["category"],
+         "label": HELP_CATS[r["category"]], "screen": r["screen"] or "", "code": r["code"] or "", "status": r["status"],
+         "staff": r["staff"] or ""}
+    if log is not None:
+        j["context"] = json.loads(r["context"] or "{}")
+        j["log"] = log
+    return j
+
+
+def help_list(status):
+    where = {"open": "status!='done'", "done": "status='done'", "all": "1"}.get(status)
+    if not where:
+        raise ValueError("status harus open, done, atau all")
+    with db() as c:
+        rows = c.execute("SELECT * FROM help WHERE %s ORDER BY id DESC LIMIT 100" % where).fetchall()
+        logs = {}
+        for x in c.execute("SELECT * FROM ops_log WHERE target IN (%s) ORDER BY id"
+                           % ",".join("?" * len(rows)), ["help:%d" % r["id"] for r in rows]) if rows else []:
+            logs.setdefault(x["target"], []).append({"at": x["at"], "actor": x["actor"], "action": x["action"],
+                                                     "note": x["note"] or ""})
+    return [help_json(r, logs.get("help:%d" % r["id"], [])) for r in rows]
+
+
+def kiosks():
+    t = time.time()
+    return [{"booth": b, "age": int(t - k["at"]), "alive": t - k["at"] < KIOSK_DEAD, "screen": k["screen"],
+             "code": k["code"], "reload": k["reload"]} for b, k in sorted(KIOSKS.items())]
+
+
 def order_json(row):
     code = row["code"]
     paid = row["status"] == "paid"
@@ -737,7 +816,11 @@ R_CANCEL = re.compile(r"^/api/orders/([A-Z2-9]{8})/cancel$")
 R_REFUND = re.compile(r"^/api/admin/orders/([A-Z2-9]{8})/refund$")
 R_PHOTOS = re.compile(r"^/api/orders/([A-Z2-9]{8})/photos$")
 R_PHOTO = re.compile(r"^/api/orders/([A-Z2-9]{8})/photo/([a-z0-9]+)\.jpg$")
-R_QUIET = re.compile(r"^/api/(health|camera|camera/agent|captures|print/next|print/status|orders/[A-Z2-9]{8}/(status|print))/?$")
+R_QUIET = re.compile(r"^/api/(health|camera|camera/agent|captures|print/next|print/status|kiosk/beat|help/\d+|admin/help|admin/kiosks"
+                     r"|orders/[A-Z2-9]{8}/(status|print))/?$")
+R_HELP = re.compile(r"^/api/help/(\d+)$")
+R_ADMIN_HELP = re.compile(r"^/api/admin/help/(\d+)$")
+R_KIOSK_RELOAD = re.compile(r"^/api/admin/kiosks/(.+)/reload$")
 R_CAP = re.compile(r"^/api/captures/(\d{13})\.jpg$")
 R_PRINT = re.compile(r"^/api/orders/([A-Z2-9]{8})/print$")
 R_PRINT_DONE = re.compile(r"^/api/print/(\d+)$")
@@ -837,7 +920,7 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/health":
             return self.send(200, {"ok": True, "ai": bool(KEY), "used": used(), "limit": DAILY_LIMIT,
                                    "model": MODEL, "payment": pay_load()["mode"],
-                                   "printer": print_alive() and PRINT_STATUS["state"] == "ok",
+                                   "printer": print_alive() and PRINT_STATUS["state"] == "ok", "booth": BOOTH_ID,
                                    "prices": {"print": PRICE_PRINT, "soft": PRICE_SOFT}})
         if path == "/api/camera":
             cfg = cam_load()
@@ -849,6 +932,21 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"settings": cfg, "status": cam_status(), "agent_ready": bool(CAMERA_TOKEN)})
         if path == "/api/admin/summary":
             return self.send(200, admin_summary()) if self.admin() else None
+        m = R_HELP.match(path)
+        if m:
+            with db() as c:
+                r = c.execute("SELECT * FROM help WHERE id=?", (int(m.group(1)),)).fetchone()
+            return self.send(200, help_json(r)) if r else self.send(404, {"error": "permintaan tidak ditemukan"})
+        if path == "/api/admin/help":
+            if not self.admin():
+                return
+            q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
+            try:
+                return self.send(200, {"items": help_list(q.get("status") or "open"), "kiosks": kiosks()})
+            except ValueError as e:
+                return self.send(400, {"error": str(e)})
+        if path == "/api/admin/kiosks":
+            return self.send(200, {"items": kiosks()}) if self.admin() else None
         if path in ("/api/admin/sales", "/api/admin/sales.csv"):
             if not self.admin():
                 return
@@ -1022,6 +1120,32 @@ class H(BaseHTTPRequestHandler):
             return self.refund(m.group(1), req) if self.admin() else None
         if path == "/api/blend":
             return self.blend(req)
+        if path == "/api/help":
+            return self.help_create(req)
+        m = R_ADMIN_HELP.match(path)
+        if m:
+            return self.help_move(int(m.group(1)), req) if self.admin() else None
+        if path == "/api/kiosk/beat":
+            booth = str(req.get("booth") or BOOTH_ID)
+            if not R_BOOTH.match(booth):
+                return self.send(400, {"error": "nama booth tidak sah"})
+            code = str(req.get("code") or "")
+            with LOCK:
+                k = KIOSKS.setdefault(booth, {"reload": False})
+                reload, k["reload"] = k["reload"], False
+                k.update(at=time.time(), screen=str(req.get("screen") or "")[:20], code=code if R_CODE.match(code) else "")
+            return self.send(200, {"reload": reload})
+        m = R_KIOSK_RELOAD.match(urllib.parse.unquote(path))
+        if m:
+            if not self.admin():
+                return
+            booth = m.group(1)
+            if booth not in KIOSKS:
+                return self.send(404, {"error": "kiosk belum pernah berdenyut"})
+            KIOSKS[booth]["reload"] = True
+            with db() as c:
+                ops_log(c, str(req.get("staff") or "operator"), "muat ulang", "kiosk:" + booth)
+            return self.send(200, {"items": kiosks()})
         if path == "/api/orders":
             return self.create_order(req)
         m = R_PAY.match(path)
@@ -1031,6 +1155,49 @@ class H(BaseHTTPRequestHandler):
         if m:
             return self.add_photo(m.group(1), req)
         self.send(404, {"error": "tidak ditemukan"})
+
+    def help_create(self, req):
+        cat = req.get("category")
+        if cat not in HELP_CATS:
+            return self.send(400, {"error": "kategori bantuan tidak dikenal"})
+        booth, code = str(req.get("booth") or BOOTH_ID), str(req.get("code") or "")
+        if not R_BOOTH.match(booth):
+            return self.send(400, {"error": "nama booth tidak sah"})
+        code = code if R_CODE.match(code) else ""
+        t = time.time()
+        with LOCK, db() as c:
+            # satu permintaan terbuka per booth dan kategori: tamu yang menekan lagi mendapat permintaan yang sama
+            r = c.execute("SELECT * FROM help WHERE booth=? AND category=? AND status!='done' ORDER BY id DESC LIMIT 1",
+                          (booth, cat)).fetchone()
+            if r:
+                return self.send(200, help_json(r))
+            HELP_RECENT[:] = [x for x in HELP_RECENT if t - x < 600]
+            if len(HELP_RECENT) >= 30:
+                return self.send(429, {"error": "terlalu banyak permintaan bantuan"})
+            HELP_RECENT.append(t)
+            ts = now()
+            hid = c.execute("INSERT INTO help(created, updated, booth, category, screen, code, status, context)"
+                            " VALUES(?,?,?,?,?,?,'waiting',?)", (ts, ts, booth, cat, str(req.get("screen") or "")[:20],
+                                                                 code, json.dumps(help_context(code)))).lastrowid
+            ops_log(c, "kiosk", "diminta", "help:%d" % hid, HELP_CATS[cat])
+            r = c.execute("SELECT * FROM help WHERE id=?", (hid,)).fetchone()
+        self.send(201, help_json(r))
+
+    def help_move(self, hid, req):
+        move, staff = HELP_MOVES.get(req.get("action")), str(req.get("staff") or "").strip()
+        if not move:
+            return self.send(400, {"error": "aksi harus accept, handle, atau resolve"})
+        if not staff:
+            return self.send(400, {"error": "isi nama petugas"})
+        with LOCK, db() as c:
+            r = c.execute("SELECT * FROM help WHERE id=?", (hid,)).fetchone()
+            if not r:
+                return self.send(404, {"error": "permintaan tidak ditemukan"})
+            if r["status"] not in move[0]:
+                return self.send(409, {"error": "permintaan sudah berstatus " + r["status"]})
+            c.execute("UPDATE help SET status=?, staff=?, updated=? WHERE id=?", (move[1], staff[:40], now(), hid))
+            ops_log(c, staff, move[1], "help:%d" % hid, str(req.get("note") or ""))
+        self.send(200, {"items": help_list("open")})
 
     def create_order(self, req):
         picked = req.get("areas")

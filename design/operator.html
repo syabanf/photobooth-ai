@@ -110,6 +110,22 @@ dialog::backdrop{background:rgba(25,78,118,.35)}
 .dform .sbtn{justify-self:start}
 @media(max-width:860px){.skpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}header .ttl span{display:none}}
+/* bantuan petugas dan denyut kiosk */
+.alert{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px;padding:14px 18px;border-radius:16px;background:#FBEAEA;color:#8E2420;font-weight:600}
+.alert .grow{flex:1}
+.help .range button{display:inline-flex;align-items:center;gap:6px}
+.help .range em{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--copper);color:#fff;font-size:11px;display:inline-grid;place-items:center}
+.help .range em:empty{display:none}
+.staff{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.staff input{width:150px}
+.help tr[data-h]{cursor:pointer}
+.help tr.newh td{background:#FFF8E1}
+.help .hdet td{background:var(--sand);padding:14px 16px}
+.hdet .hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.hdet h3{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.hdet ol{list-style:none;font-size:13px}.hdet ol li{padding:3px 0}.hdet ol b{font-variant-numeric:tabular-nums;margin-right:8px}
+.tag.wait{background:#FDF3E7;color:#A85A12}.tag.go{background:#E9F6FC;color:var(--navy)}
+@media(max-width:860px){.hdet .hgrid{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -133,6 +149,15 @@ dialog::backdrop{background:rgba(25,78,118,.35)}
   </section>
 
   <section id="app" hidden>
+    <div class="alert" id="kAlert" hidden></div>
+    <div class="card help" id="helpCard" style="margin-bottom:14px">
+      <div class="shead"><h2>Permintaan bantuan</h2><span class="grow"></span>
+        <div class="range" id="hTabs"><button data-h="waiting" class="on">Menunggu <em></em></button><button data-h="active">Ditangani <em></em></button><button data-h="done">Selesai</button></div>
+        <label class="staff">Petugas <input class="sel" id="hStaff" placeholder="Nama kamu" autocomplete="name"></label>
+      </div>
+      <div class="tblwrap" id="hList"></div>
+      <p class="hint" id="hMsg">Tamu menekan Bantuan Petugas di kiosk. Klik baris untuk melihat keadaan pesanan, kamera, dan printer saat permintaan dibuat, serta riwayat tindakan.</p>
+    </div>
     <div class="kpis">
       <div class="card kpi main"><small>Pendapatan hari ini</small><b id="kRev">Rp 0</b><span id="kRevSub"></span></div>
       <div class="card kpi"><small>Pesanan lunas</small><b id="kPaid">0</b><span id="kPaidSub"></span></div>
@@ -315,7 +340,55 @@ function after(np){const i=PAYS.findIndex(x=>x.code===np.code);if(i>=0)PAYS[i]=n
 async function done(np,msg){after(np);payOpen(np);dsay(msg,'ok');render(await load());}
 $('#pList').addEventListener('click',e=>{const r=e.target.closest('[data-pay]');if(r)payOpen(PAYS[+r.dataset.pay]);});
 
-async function start(){const d=await load();$('#gate').hidden=true;$('#app').hidden=false;render(d);setRange('7');$('#pTo').value=iso(new Date());$('#pFrom').value=iso(new Date(Date.now()-6*864e5));loadPays();setInterval(()=>load().then(render).catch(()=>{$('#pill').className='pill warn';$('#pillTxt').textContent='Server tidak menjawab';}),10000);}
+/* ---------- permintaan bantuan dan denyut kiosk ----------
+   Antrean diperbarui tiap 5 detik. Aksi: Terima -> Tandai Ditangani -> Selesaikan, atas nama petugas di kolom Petugas,
+   dan tercatat di riwayat. Kiosk yang tidak berdenyut lebih dari 30 detik tampil sebagai peringatan merah. */
+const HST={waiting:['Menunggu','wait'],accepted:['Diterima','go'],handling:['Ditangani','go'],done:['Selesai','paid']};
+const HNEXT={waiting:['accept','Terima'],accepted:['handle','Tandai Ditangani'],handling:['resolve','Selesaikan']};
+const HACT={diminta:'meminta bantuan',accepted:'menerima',handling:'menandai ditangani',done:'menyelesaikan','muat ulang':'memuat ulang kiosk'};
+let HELPS=[],HTAB='waiting',HOPEN=0,HSEEN=null;
+const HMSG=$('#hMsg').textContent;
+try{$('#hStaff').value=localStorage.getItem('wedb-staff')||'';}catch(e){}
+$('#hStaff').addEventListener('change',()=>{try{localStorage.setItem('wedb-staff',$('#hStaff').value.trim());}catch(e){}});
+const hm=t=>t?new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'-';
+const isActive=h=>h.status==='accepted'||h.status==='handling';
+const inTab=h=>HTAB==='waiting'?h.status==='waiting':HTAB==='active'?isActive(h):h.status==='done';
+function ctxView(c){const o=c.order,cam=c.camera||{},pr=c.printer||{},j=c.print_job;
+  return facts([['Pesanan',o?`<code>${esc(o.code)}</code> · ${o.status==='paid'?'lunas':esc(o.pay_state||o.status)} · ${rp(o.total)}`:''],
+    ['Referensi',o&&o.pay_ref?`<code>${esc(o.pay_ref)}</code>`:''],['Hasil',o?(o.print?'Cetak 4R + softcopy':'Softcopy saja'):''],
+    ['Kamera',esc((cam.state||'-')+(cam.message?': '+cam.message:''))],
+    ['Printer',esc(pr.alive?(pr.state||'-')+(pr.message?': '+pr.message:''):'agen printer tidak berjalan')],
+    ['Tugas cetak',j?esc(j.state+(j.message?': '+j.message:'')):'']]);}
+function hRow(h){const n=HNEXT[h.status];
+  return `<tr data-h="${h.id}" class="${HSEEN&&!HSEEN.has(h.id)?'newh':''}"><td>${hm(h.created)}</td><td>${esc(h.booth)}</td><td><b>${esc(h.label)}</b><br><small style="color:var(--mute)">layar ${esc(h.screen||'-')}</small></td>
+    <td>${h.code?`<code>${esc(h.code)}</code>`:'-'}</td><td><span class="tag ${HST[h.status][1]}">${HST[h.status][0]}</span></td><td>${esc(h.staff||'-')}</td>
+    <td class="num">${n?`<button type="button" class="sbtn" data-hact="${n[0]}" data-id="${h.id}">${n[1]}</button>`:''}</td></tr>`+
+  (HOPEN!==h.id?'':`<tr class="hdet"><td colspan="7"><div class="hgrid"><div><h3>Saat diminta</h3><dl class="facts">${ctxView(h.context)}</dl>
+    ${h.code?`<button type="button" class="sbtn" data-hpay="${esc(h.code)}" style="margin-top:10px">Buka pembayaran</button>`:''}</div>
+    <div><h3>Riwayat</h3><ol>${h.log.map(l=>`<li><b>${hm(l.at)}</b>${esc(l.actor)} ${esc(HACT[l.action]||l.action)}${l.note?` · ${esc(l.note)}`:''}</li>`).join('')}</ol></div></div></td></tr>`);}
+function hRender(){const rows=HELPS.filter(inTab),wait=HELPS.filter(h=>h.status==='waiting').length,act=HELPS.filter(isActive).length;
+  document.querySelectorAll('#hTabs button').forEach(b=>{b.classList.toggle('on',b.dataset.h===HTAB);const e=b.querySelector('em');if(e)e.textContent=(b.dataset.h==='waiting'?wait:act)||'';});
+  document.title=(wait?`(${wait}) `:'')+'Dasbor operator · WE Photo Studio';
+  $('#hList').innerHTML=rows.length?`<table><thead><tr><th>Waktu</th><th>Booth</th><th>Kendala</th><th>Pesanan</th><th>Status</th><th>Petugas</th><th></th></tr></thead><tbody>${rows.map(hRow).join('')}</tbody></table>`
+    :`<p class="empty">${HTAB==='done'?'Belum ada permintaan yang selesai.':'Tidak ada permintaan.'}</p>`;}
+function kRender(ks){const dead=ks.filter(k=>!k.alive),a=$('#kAlert');a.hidden=!dead.length;
+  a.innerHTML=dead.map(k=>`<span>Kiosk ${esc(k.booth)} tidak merespons sejak ${hm(Date.now()-k.age*1000)} (${k.age} detik tanpa denyut). Periksa layar kiosk; bila macet, nyalakan ulang perangkatnya.</span><span class="grow"></span>
+    <button type="button" class="sbtn" data-kreload="${esc(k.booth)}">${k.reload?'Menunggu kiosk...':'Muat ulang kiosk'}</button>`).join('<br>');}
+async function hLoad(){try{const d=await (await admin('api/admin/help?status=all')).json();HELPS=d.items;if(!HSEEN)HSEEN=new Set(HELPS.map(h=>h.id));hRender();kRender(d.kiosks);}
+  catch(e){$('#hList').innerHTML=`<p class="empty">${esc(e.message)}</p>`;}}
+const staff=()=>{const v=$('#hStaff').value.trim();if(!v){$('#hStaff').focus();$('#hMsg').textContent='Isi nama petugas dulu, supaya tindakan tercatat atas nama kamu.';}return v;};
+$('#hTabs').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b){HTAB=b.dataset.h;hRender();}});
+$('#helpCard').addEventListener('click',async e=>{const a=e.target.closest('[data-hact]'),pb=e.target.closest('[data-hpay]'),r=e.target.closest('tr[data-h]');
+  if(a){const who=staff();if(!who)return;a.disabled=true;
+    try{await act('api/admin/help/'+a.dataset.id,{action:a.dataset.hact,staff:who});$('#hMsg').textContent=HMSG;await hLoad();}catch(err){$('#hMsg').textContent=err.message;a.disabled=false;}return;}
+  if(pb){const code=pb.dataset.hpay,h=HELPS.find(x=>x.code===code);
+    try{const d=await (await admin('api/admin/payments?'+new URLSearchParams({from:h.created.slice(0,10),to:iso(new Date()),q:code}))).json(),p=d.payments.find(x=>x.code===code);
+      if(!p)throw new Error('Pesanan '+code+' tidak ada di daftar pembayaran.');PAYS=[p,...PAYS.filter(x=>x.code!==code)];payOpen(p);}catch(err){$('#hMsg').textContent=err.message;}return;}
+  if(r){const id=+r.dataset.h;HOPEN=HOPEN===id?0:id;HSEEN.add(id);hRender();}});
+$('#kAlert').addEventListener('click',async e=>{const b=e.target.closest('[data-kreload]');if(!b)return;
+  try{kRender((await act('api/admin/kiosks/'+encodeURIComponent(b.dataset.kreload)+'/reload',{staff:$('#hStaff').value.trim()||'operator'})).items);}catch(err){$('#hMsg').textContent=err.message;}});
+
+async function start(){const d=await load();$('#gate').hidden=true;$('#app').hidden=false;render(d);setRange('7');$('#pTo').value=iso(new Date());$('#pFrom').value=iso(new Date(Date.now()-6*864e5));loadPays();hLoad();setInterval(hLoad,5000);setInterval(()=>load().then(render).catch(()=>{$('#pill').className='pill warn';$('#pillTxt').textContent='Server tidak menjawab';}),10000);}
 $('#pinForm').addEventListener('submit',async e=>{e.preventDefault();PIN=$('#pin').value.trim();$('#pinMsg').textContent='';
   try{await start();try{sessionStorage.setItem('wedb-pin',PIN);}catch(e){}}catch(err){$('#pinMsg').textContent=err.message;}});
 if(PIN)start().catch(()=>{PIN='';});

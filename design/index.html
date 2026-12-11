@@ -158,7 +158,7 @@ body.portrait .cetak .l{border-right:0;border-bottom:1px solid var(--line)}
 body.portrait .cetak .l .frame{width:660px;top:45%}
 body.portrait .cetak .r{padding:24px 40px 30px}
 body.portrait .cetak .r .soft{flex-direction:row;align-items:center}
-body.portrait .cetak .r>div:last-child{flex-direction:row}
+body.portrait .cetak .r>div:has(>.btn.dark){flex-direction:row}
 body.portrait .lightbox{padding:90px 26px 30px}
 body.portrait .lightbox .lbp,body.portrait .lightbox .lbn{top:auto;bottom:22px}
 /* tanda Preview: kecil, satu saja, di tengah foto */
@@ -223,7 +223,7 @@ body.portrait .lightbox .lbp,body.portrait .lightbox .lbn{top:auto;bottom:22px}
 .cetak .r h2.t{font-size:24px}
 .cetak .r .soft{flex-direction:column;align-items:flex-start;gap:12px;padding:16px}
 .cetak .r .btn{width:100%}
-.cetak .r>div:last-child{flex-direction:column}
+.cetak .r>div:has(>.btn.dark){flex-direction:column}
 .lightbox{position:absolute;inset:0;z-index:9;display:none;grid-template-rows:minmax(0,1fr) auto;place-items:center;background:rgba(20,34,46,.86);padding:26px 90px 22px}
 .lightbox.on{display:grid}
 .lightbox img{max-width:100%;max-height:100%;min-height:0;border:10px solid #fff;border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.45);object-fit:contain}
@@ -460,7 +460,7 @@ body.mobile .cetak .r .soft{padding:10px;gap:12px}
 body.mobile .soft .qr{width:84px;margin:0}
 body.mobile .soft p{font-size:11.5px}
 body.mobile .soft p b{font-size:14px}
-body.mobile .cetak .r>div:last-child{gap:8px}
+body.mobile .cetak .r>div:has(>.btn.dark){gap:8px}
 /* lain-lain */
 body.mobile .lightbox{padding:60px 8px 70px}
 body.mobile .lightbox img{border-width:5px}
@@ -556,10 +556,104 @@ body.mobile .btn.sq{width:52px}
 .timer.on{visibility:visible;animation:pulse 1s infinite}
 .idlesec{display:block;font-family:var(--display);font-size:64px;line-height:1;color:var(--navy)}
 #idle{z-index:30}
+/* ---------- spesifikasi UI/UX v1.1 (11 Desember 2026) ----------
+   Angka spesifikasi ditulis untuk layar 1920x1080. Panggung lanskap 1280-1422 x 800 diskalakan sekitar 1,35x,
+   jadi ukuran di sini = angka spesifikasi x 0,74: tombol utama 88 -> 65, tombol kembali dan ikon 80 -> 59,
+   heading 40 -> 30, instruksi dan tombol 28 -> 21, helper 20 -> 15, metadata 18 -> 13. */
+:root{--primary:#39A9F5;--primary-d:#1F8ED9;--back:#EEF0F2;--sand:#F7F9FB;--warn:#F3D03E;--error:#D9534F}
+.btn{height:65px;font-size:21px}
+.btn.pri{background:var(--primary);color:#fff;box-shadow:0 4px 0 var(--primary-d)} .btn.pri:active{box-shadow:0 1px 0 var(--primary-d)}
+.btn.out,.btn.sq{background:var(--back);border:0;color:var(--navy)}
+.btn.sq{width:59px;height:59px;border-radius:50%;align-self:center}
+.back{background:var(--back);box-shadow:none}
+h2.t,.panel h3,.modal h3{font-size:30px}
+.sub,.note{font-size:15px}
+.pol.sel{outline-color:var(--primary)}
+.ar.view{outline-color:var(--primary)}
+.steps span.on{background:var(--primary)}
+.sum .tot b{color:var(--navy)}
+/* layout lanskap 2:1: area utama 2/3 lebar, panel perintah 1/3 sampai bawah layar */
+body:not(.portrait):not(.mobile) .area,body:not(.portrait):not(.mobile) .pay,body:not(.portrait):not(.mobile) .cetak{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+body:not(.portrait):not(.mobile) .screen{grid-template-rows:72px minmax(0,1fr)}
+body:not(.portrait):not(.mobile) .top{padding:12px 22px 6px}
+body:not(.portrait):not(.mobile) .spot{padding-top:80px}
+/* indikator tunggu tanpa angka: tidak ada persentase palsu untuk AI dan printer */
+.prog.ind i{width:35%;animation:slide 1s ease-in-out infinite alternate}
+/* Bantuan Petugas: abu muda, ikon headset, kanan bawah panel; tidak lebih menonjol dari aksi utama */
+.helpb{align-self:flex-end;display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 20px;border-radius:999px;background:var(--back);color:var(--navy);font-size:15px;font-weight:600;flex:none}
+.helpb .ic{width:20px;height:20px}
+.helpb.on{background:var(--navy);color:#fff}
+.qm .helpb{margin:12px auto 0}
+.camrow .helpb{margin-left:auto}
+.cetak .r{overflow:auto;justify-content:safe center}.cetak .r>*{flex-shrink:0}
+.cetak .r h2.t:empty{display:none}
+.spot .errbox{padding:10px 14px}.spot .errbox p{font-size:13px}.spot .errbox .eact{margin-top:4px}
+.scanwrap .helpb{margin:16px auto 0}
+.modal.hmod{z-index:7}
+.hm{position:relative;width:440px!important;text-align:left!important}
+#hBody>h3,#hBody>p{text-align:center}
+.hm .hx{position:absolute;right:14px;top:14px;width:44px;height:44px;border-radius:50%;background:var(--back);display:grid;place-items:center}
+.hcats{display:grid;gap:10px;margin-top:6px}
+.hcats button{display:flex;align-items:center;gap:16px;padding:14px 18px;min-height:68px;border:1px solid var(--line);border-radius:14px;background:#fff;text-align:left}
+.hcats button>.ic{width:26px;height:26px;flex:none;color:var(--navy)}
+.hcats b{display:block;font-size:17px}.hcats small{display:block;font-size:14px;line-height:1.35;color:var(--mute)}
+.hcats button>.ic:last-child{width:18px;height:18px;margin-left:auto;color:var(--mute)}
+.hstate{text-align:center}
+#paid .m{width:440px}
+#paid .seal,.hstate .seal{background:var(--primary);color:#fff;transform:none;box-shadow:none}
+.hstate .seal.err{background:var(--error)}
+.hdots{display:flex;gap:6px;justify-content:center;margin:-8px 0 18px}.hdots i{width:8px;height:8px;border-radius:50%;background:var(--line);animation:pulse 1.2s infinite}
+.hdots i:nth-child(2){animation-delay:.2s}.hdots i:nth-child(3){animation-delay:.4s}
+/* layar error otomatis: ikon, judul, keterangan, Coba Lagi bila bisa, dan Hubungi Petugas */
+.errbox{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:4px;align-items:start;padding:14px 16px;border-radius:16px;background:#FDF0EF;border:1px solid #F3C9C7}
+.errbox>.ic{grid-row:span 2;width:34px;height:34px;color:var(--error)}
+.errbox b{font-size:17px;color:var(--ink)}.errbox p{font-size:14px;line-height:1.45;color:var(--mute)}
+.errbox .eact{grid-column:1/-1;display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.errbox .eact button{height:44px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.errbox .eact .ic{width:18px;height:18px}
+.errbox .eact .try{background:var(--primary);color:#fff}.errbox .eact .call{background:var(--back);color:var(--navy)}
+.qm .qcount{display:block;font-size:13px;color:var(--mute);margin-top:2px}.qm .qcount b{font-size:22px;color:var(--navy);font-variant-numeric:tabular-nums}
+.qm.end .qcount{display:none}
+.qm.end .qwait{color:var(--error)}
+/* jarak dan ukuran di lanskap: panel 1/3 lebar, isi tidak menempel ke garis pelangi di bawah */
+body:not(.portrait):not(.mobile) .cari{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+body:not(.portrait):not(.mobile) .spot{gap:12px;padding:80px 32px 24px 36px}
+body:not(.portrait):not(.mobile) .spotact{grid-template-columns:65px minmax(0,1fr) 65px}
+body:not(.portrait):not(.mobile) .spotact .arr{width:65px;height:65px}
+body:not(.portrait):not(.mobile) .spotact .btn{height:65px}
+body:not(.portrait):not(.mobile) .spotfoot .btn{height:56px;font-size:17px}
+body:not(.portrait):not(.mobile) .area .panel{padding:24px 28px 26px;gap:14px}
+body:not(.portrait):not(.mobile) .pay .sum{padding:28px 30px 26px}
+body:not(.portrait):not(.mobile) .cetak .r{padding:24px 30px 26px;gap:14px}
+.price b{font-size:22px;letter-spacing:1px}
+.actrow{align-items:center;gap:14px}
+body:not(.portrait):not(.mobile) .picked.n3{grid-template-columns:repeat(3,minmax(0,270px));gap:28px}
+/* di layar Cari foto kotak kamera dipadatkan jadi satu baris: ikon, judul, Hubungi Petugas */
+.spot .errbox{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;row-gap:0}
+.spot .errbox>.ic{grid-row:auto;width:28px;height:28px}
+.spot .errbox p{display:none}
+.spot .errbox b{font-size:15px;line-height:1.25}
+body:not(.portrait):not(.mobile) .spot .errbox b{white-space:nowrap}
+body.portrait:not(.mobile) .picked.n3{grid-template-columns:repeat(3,minmax(0,220px));gap:18px}
+body.portrait .spot .errbox{grid-template-columns:auto minmax(0,1fr)}body.portrait .spot .errbox .eact{grid-column:1/-1;margin-top:6px}
+.spot .errbox .eact{grid-column:auto;margin:0}
+body:not(.mobile) .actrow .btn.pri{height:65px}
+.helpb{margin-top:2px}
+.camrow .helpb{height:44px;padding:0 16px;font-size:14px}
+.cetak .r .soft{flex-direction:row;align-items:center;gap:18px}
+.cetak .r .soft .qr{width:120px}
+.cetak .r .soft p{display:flex;flex-direction:column;gap:2px}
+.cetak .r h2.t{font-size:26px;line-height:1.2}
+.eyebrow{font-size:13px}
+.opt b{font-size:17px}
+.paym{margin:14px 0 18px}
+body.mobile .helpb{height:40px;font-size:13px;padding:0 14px}
+body.mobile .spotfoot{flex-wrap:wrap}body.mobile #camErr{flex-basis:100%;order:-1}body.mobile #camErr:empty{display:none}
+body.mobile .errbox{padding:10px 12px}body.mobile .errbox p{font-size:12px}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3"/><path d="M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/></symbol><symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></symbol><symbol id="i-tap" viewBox="0 0 24 24"><path d="M9 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M12 11.5v-2a1.5 1.5 0 0 1 3 0V12"/><path d="M15 11a1.5 1.5 0 0 1 3 0v1.5"/><path d="M18 12a1.5 1.5 0 0 1 3 0v3a7 7 0 0 1-7 7h-1.5a6 6 0 0 1-4.6-2.2L4.3 16.5a1.6 1.6 0 0 1 2.4-2.1L9 16.5"/></symbol><symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/></symbol><symbol id="i-rows" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol><symbol id="i-scatter" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1" transform="rotate(-8 6.5 7.5)"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="4" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1" transform="rotate(8 17.5 17.5)"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol><symbol id="i-frame" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="2"/><rect x="7" y="7" width="10" height="10"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></symbol><symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol><symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 2.5M12 17h.01"/></symbol><symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3"/><path d="M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/></symbol><symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></symbol><symbol id="i-tap" viewBox="0 0 24 24"><path d="M9 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M12 11.5v-2a1.5 1.5 0 0 1 3 0V12"/><path d="M15 11a1.5 1.5 0 0 1 3 0v1.5"/><path d="M18 12a1.5 1.5 0 0 1 3 0v3a7 7 0 0 1-7 7h-1.5a6 6 0 0 1-4.6-2.2L4.3 16.5a1.6 1.6 0 0 1 2.4-2.1L9 16.5"/></symbol><symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/></symbol><symbol id="i-rows" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol><symbol id="i-scatter" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1" transform="rotate(-8 6.5 7.5)"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="4" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1" transform="rotate(8 17.5 17.5)"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol><symbol id="i-frame" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="2"/><rect x="7" y="7" width="10" height="10"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></symbol><symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol><symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 2.5M12 17h.01"/></symbol><symbol id="i-headset" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M19 20a3 3 0 0 1-3 2h-3"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol><symbol id="i-retry" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></symbol><symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol></svg>
 <div id="fitbox">
 <div id="stage">
 
@@ -573,6 +667,7 @@ body.mobile .btn.sq{width:52px}
       <div class="spotact"><button class="arr" data-spot="-1" aria-label="Foto sebelumnya"><i data-ic="left"></i></button><button class="btn pri" id="spotYes"><i data-ic="check"></i>Ini kami!</button><button class="arr" data-spot="1" aria-label="Foto berikutnya"><i data-ic="right"></i></button></div>
       <div class="spottip"><img src="img/brand/mounty.png" alt=""><p class="hint"><span><i data-ic="move"></i>Geser</span><span><i data-ic="tap"></i>Ketuk</span></p></div>
       <div class="spotfoot"><button class="btn out wide" data-go="scan"><i data-ic="qr"></i>Ambil hasil foto</button>
+        <div id="camErr"></div>
         <div class="camrow"><div id="liveTile"></div><span class="camstat" id="camStat"><i></i><i data-ic="camera"></i><span>Kamera</span></span></div></div>
     </div>
     <div class="wall" id="wall"></div>
@@ -591,6 +686,7 @@ body.mobile .btn.sq{width:52px}
     <div class="panel scroll">
       <h3><i data-ic="pin"></i>Pilih latar</h3>
       <div class="areas scroll" id="areas"></div>
+      <div id="aiErr"></div>
       <div class="price"><span><i data-ic="check"></i>Lunas · 1 foto</span><b id="paidTag"></b></div>
       <div class="actrow"><button class="btn out sq" data-go="cari" aria-label="Kembali"><i data-ic="back"></i></button><button class="btn pri" data-go="cetak"><i data-ic="printer"></i>Cetak</button></div>
     </div>
@@ -620,15 +716,16 @@ body.mobile .btn.sq{width:52px}
     <svg class="qr" id="qrPay" viewBox="0 0 25 25"></svg>
     <div class="qamt"><small>Total</small><b id="qAmt"></b></div>
     <p class="qwait"><i></i><span id="qWait">Menunggu...</span></p>
+    <span class="qcount" id="qCount"></span>
     <small class="note" id="qMeta"></small>
     <p class="sbx" id="qSbx" hidden>Sandbox: tempel <code id="qSbxUrl" title="Ketuk untuk menyalin"></code> di simulator.sandbox.midtrans.com, menu QRIS.</p>
-    <button class="btn pri wide" id="qRetry" hidden><i data-ic="qr"></i>Buat QR baru</button>
+    <button class="btn pri wide" id="qRetry" hidden><i data-ic="retry"></i>Coba Lagi</button>
     <button class="btn out wide" id="qSim" hidden>Simulasi bayar (uji coba)</button>
     <button class="btn out wide" id="qCancel"><i data-ic="x"></i>Batal</button>
     <span class="simtag">Simulasi</span>
   </div></div>
-  <div class="modal" id="paid"><div class="m"><div class="seal"><i data-ic="check"></i></div><h3>Lunas!</h3><p><b id="paidCode" style="color:var(--ink)"></b></p>
-    <button class="btn pri wide" data-go="cari"><i data-ic="search"></i>Cari foto kalian</button></div></div>
+  <div class="modal" id="paid"><div class="m"><div class="seal"><i data-ic="check"></i></div><h3>Pembayaran Berhasil!</h3><p><b id="paidCode" style="color:var(--ink)"></b></p>
+    <button class="btn pri wide" data-go="cari"><i data-ic="image"></i>Pilih Foto</button></div></div>
 </section>
 
 <section class="screen" id="cetak">
@@ -639,6 +736,7 @@ body.mobile .btn.sq{width:52px}
       <span class="eyebrow" id="doneE">Sedang mencetak</span>
       <h2 class="t" id="doneT"></h2>
       <div class="prog"><i id="prog"></i></div>
+      <div id="cErr"></div>
       <div class="soft"><svg class="qr" id="qrSoft" viewBox="0 0 25 25"></svg><p><b><i data-ic="download"></i>Softcopy</b><span><i data-ic="qr"></i>Pindai QR</span><span id="softCode" style="font-weight:700;color:var(--ink);letter-spacing:1px"></span></p></div>
       <button class="btn pri" id="shareBtn"><i data-ic="share"></i>Bagikan</button><small id="shareMsg" class="note" style="min-height:18px;margin-top:-8px;text-align:center"></small>
       <div style="display:flex;gap:12px"><button class="btn dark" data-go="cari"><i data-ic="home"></i><span>Selesai</span></button><button class="btn out" data-go="cari"><i data-ic="search"></i>Cari lagi</button></div>
@@ -653,13 +751,13 @@ body.mobile .btn.sq{width:52px}
     <div class="scanbox"><i></i></div>
     <div class="codein"><input id="codeIn" maxlength="8" placeholder="Kode pesanan"><button class="btn dark" id="codeGo">Lihat<i data-ic="right"></i></button></div>
     <p class="note" id="codeErr" style="color:var(--copper);min-height:20px"></p>
-    <p class="note"><i data-ic="help"></i>Butuh bantuan? Tanya kru WE</p>
     <button class="btn out" data-go="cari" style="margin-top:18px"><i data-ic="back"></i>Kembali</button>
   </div></div>
 </section>
 
 <div class="modal" id="idle"><div class="m"><div class="seal"><i data-ic="tap"></i></div><h3>Masih di sini?</h3><p><b id="idleSec" class="idlesec"></b></p>
   <button class="btn pri wide"><i data-ic="check"></i>Lanjut</button></div></div>
+<div class="modal hmod" id="help"><div class="m hm"><button class="hx" id="hClose" aria-label="Tutup"><i data-ic="x"></i></button><div id="hBody"></div></div></div>
 <div class="lightbox" id="lb"><img id="lbImg" alt=""><div class="lbcap" id="lbCap"></div><button class="lbs" id="lbShare"><i data-ic="share"></i><span>Bagikan</span></button><button class="lbx" data-lb="x" aria-label="Tutup"><i data-ic="x"></i></button><button class="lbp" data-lb="-1" aria-label="Sebelumnya"><i data-ic="left"></i></button><button class="lbn" data-lb="1" aria-label="Berikutnya"><i data-ic="right"></i></button></div>
 </div>
 </div>
@@ -788,17 +886,17 @@ function qrReal(el,text){const q=qrcode(0,'M');q.addData(text);q.make();const n=
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))h+=`<rect x="${c+2}" y="${r+2}" width="1.03" height="1.03"/>`;el.setAttribute('viewBox',`0 0 ${n+4} ${n+4}`);el.innerHTML=h;}
 /* ---------- AI generatif lewat backend (/api/blend) ----------
    Server memegang kunci OpenAI dan prompt. Tanpa kunci, AI.on tetap false dan halaman memakai hasil compose(). */
-const AI={on:false,done:new Map(),job:new Map(),fail:new Set(),err:''};
+const AI={on:false,done:new Map(),job:new Map(),fail:new Set(),stage:new Map(),err:''};
 /* printer: false bila agen printer mati atau printernya galat. Server tak terjangkau = dianggap siap (simulasi). */
 let PRINTER_OK=true;
-const health=()=>fetch('api/health',{cache:'no-store'}).then(r=>r.json()).then(j=>{AI.on=!!j.ai;if(j.prices)Object.assign(PRICES,j.prices);rYes();
+const health=()=>fetch('api/health',{cache:'no-store'}).then(r=>r.json()).then(j=>{AI.on=!!j.ai;if(!BOOTH&&j.booth)BOOTH=j.booth;if(j.prices)Object.assign(PRICES,j.prices);rYes();
   const p=j.printer!==false,open=$('#bayar').classList.contains('active');if(p!==PRINTER_OK||open){PRINTER_OK=p;if(open&&!S.paid&&!$('#qris').classList.contains('on'))rBayar();}}).catch(()=>{});
 health();
 function aiBlend(c,a){const k=c.id+'|'+a.id;if(!AI.on)return Promise.resolve(null);
-  if(!AI.job.has(k))AI.job.set(k,compose(c,a,0,true)
-    .then(d=>fetch('api/blend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({area:a.id,image:d})}))
-    .then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);const u=await finish(j.image,c,a);AI.done.set(k,u);return u;})
-    .catch(e=>{AI.err=String(e.message||e);return null;}));
+  if(!AI.job.has(k)){AI.stage.set(k,'draft');AI.job.set(k,compose(c,a,0,true)
+    .then(d=>{AI.stage.set(k,'ai');return fetch('api/blend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({area:a.id,image:d})});})
+    .then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);AI.stage.set(k,'finish');const u=await finish(j.image,c,a);AI.done.set(k,u);return u;})
+    .catch(e=>{AI.err=String(e.message||e);return null;}));}
   return AI.job.get(k);}
 const clock=t=>new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'baru saja':m+' menit lalu';};
@@ -889,7 +987,8 @@ function rLive(){const lt=$('#liveTile'),live=CAM.state==='on'&&CAM.video&&(CAM.
 /* ---------- render ---------- */
 function rCaps(){
   const on=CAM.state==='on',st=$('#camStat');st.classList.toggle('on',on);
-  st.lastChild.textContent=CAM.state==='loading'?'Menyiapkan...':on?'Kamera aktif':'Foto contoh'+(CAM.err&&!KIOSK?' ('+CAM.err.slice(0,60)+')':'');
+  st.classList.toggle('on',on&&!CAM.down);
+  st.lastChild.textContent=CAM.state==='loading'?'Menyiapkan...':CAM.down?'Kamera terputus':on?'Kamera aktif':'Foto contoh'+(CAM.err&&!KIOSK?' ('+CAM.err.slice(0,60)+')':'');
   rLive();
   rWall();rSpot();
 }
@@ -944,11 +1043,15 @@ function rArea(){const c=S.cap,a=areaOf(S.view);
   $('#paidTag').textContent=S.order?S.order.code:'';
   /* selama hasil akhir area ini belum tiba, foto ditutup animasi tunggu */
   const k=c.id+'|'+a.id,wait=AI.on&&!AI.done.has(k)&&!AI.fail.has(k);magic(wait||picking);
-  if(wait)aiBlend(c,a).then(u=>{if(!u)AI.fail.add(k);if(S.cap===c&&S.view===a.id&&$('#area').classList.contains('active'))rArea();});}
-const MAGIC=['Menata latar...','Memadukan cahaya...','Hampir jadi...'];
-let magicT=null,magicI=0,picking=false;
+  if(wait)aiBlend(c,a).then(u=>{if(!u)AI.fail.add(k);if(S.cap===c&&S.view===a.id&&$('#area').classList.contains('active'))rArea();});
+  /* AI gagal: foto memakai hasil lokal; Coba Lagi membuang tugas yang gagal lalu meminta sekali lagi untuk foto dan latar yang sama */
+  $('#aiErr').innerHTML=AI.fail.has(k)?errBox('ai'):'';}
+/* teks tunggu mengikuti tahap pekerjaan yang sedang berjalan (AI.stage), bukan persen karangan */
+const STAGE={draft:'Menyiapkan foto...',ai:'AI sedang membuat foto...',finish:'Merapikan hasil...'};
+let magicT=null,picking=false;
 function magic(on){const el=$('#ai');if(on===el.classList.contains('on'))return;el.classList.toggle('on',on);clearInterval(magicT);
-  if(on){magicI=0;$('#aiTxt').textContent=MAGIC[0];magicT=setInterval(()=>{$('#aiTxt').textContent=MAGIC[++magicI%MAGIC.length];},2200);}}
+  const say=()=>{$('#aiTxt').textContent=picking?'Menyiapkan pratinjau...':STAGE[S.cap&&AI.stage.get(S.cap.id+'|'+S.view)]||STAGE.draft;};
+  if(on){say();magicT=setInterval(say,500);}}
 /* layar bayar tampil sebelum foto dipilih: contoh tiga latar, satu foto 4R + softcopy */
 const MODES={print:['printer','Cetak 4R + softcopy','Foto keluar dari printer, file lewat QR'],soft:['qr','Softcopy saja','Pindai QR, simpan foto di ponsel']};
 function rBayar(){if(!PRINTER_OK)S.mode='soft';const pr=S.mode==='print',price=PRICES[S.mode];
@@ -990,26 +1093,27 @@ function go(id){
       $$('#stack img[data-comp]').forEach(im=>{const [cid,aid]=im.dataset.comp.split('|'),u=AI.done.get(cid+'|'+aid);if(u)im.src=u;});
       if(ord)for(const p of picks){try{await api(`orders/${ord.code}/photos`,{area:p,image:AI.done.get(cap.id+'|'+p)||await compose(cap,areaOf(p))});}catch(e){}}});
     qrReal($('#qrSoft'),location.origin+(ord?'/hasil.html?o='+ord.code:'/'));$('#softCode').textContent=ord?'Kode '+ord.code:'';
-    const pr=!ord||ord.print!==false,N=list.length,fin=$('#cetak [data-go="cari"] span'),E=t=>{$('#doneE').textContent=t;},T=h=>{$('#doneT').innerHTML=h;};
-    let p=0,live=false,known=false,st='none';fin.textContent='Selesai';$('#prog').style.width='0';E('Menyiapkan');
-    T(pr?`${ic('printer')}Yeay! ${N} foto 4R untuk kalian`:`${ic('download')}Softcopy disiapkan`);
-    /* printer tersambung: layar mengikuti antrean cetak di server. Printer mati: foto tetap antre 20 menit, tamu diminta ke kru.
-       Softcopy saja, atau server tidak menjawab: animasi 10 detik */
-    const end=(h,e)=>{clearInterval(progT);$('#prog').style.width='100%';E(e);T(h);
+    const pr=!ord||ord.print!==false,N=list.length,fin=$('#cetak [data-go="cari"] span'),E=t=>{$('#doneE').textContent=t;},T=h=>{$('#doneT').innerHTML=h;},bar=$('#prog');
+    fin.textContent='Selesai';bar.style.width='';bar.parentNode.classList.add('ind');bar.parentNode.hidden=false;$('#cErr').innerHTML='';
+    T(pr?`${ic('printer')}${N} foto 4R untuk kalian`:`${ic('download')}Softcopy disiapkan`);
+    /* "Selesai" hanya setelah agen printer melapor tugas pesanan ini selesai. Printer galat, tugas kedaluwarsa,
+       atau tidak ada kabar 3 menit = layar printer bermasalah dengan kode pesanan untuk petugas. */
+    const end=(ok,h,e)=>{clearInterval(progT);bar.parentNode.classList.remove('ind');bar.style.width='100%';bar.parentNode.hidden=!ok;E(e);T(ok?h:'');
+      if(!ok)$('#cErr').innerHTML=errBox('print',(h?h+'. ':'')+(ord?`Tunjukkan kode ${ord.code} ke petugas.`:''));
       let s=60;fin.textContent=`Selesai (${s})`;progT=setInterval(()=>{s--;fin.textContent=`Selesai (${s})`;if(s<=0)go('cari');},1000);};
-    const poll=async()=>{if(run!==runId)return;try{const r=await (await fetch(`api/orders/${ord.code}/print`,{cache:'no-store'})).json();if(run!==runId)return;known=true;live=r.printer||r.state==='printing';st=r.state;
-        if(st==='done')return end(`${ic('down')}Ambil di laci bawah`,'Selesai');
-        if(st==='error'||st==='expired')return end(`${ic('help')}Printer bermasalah. Tunjukkan kode ${ord.code} ke kru WE`,'Belum tercetak');
-        if(live&&st==='queued')E(r.ahead?`Antre, ${r.ahead} foto sebelum kalian`:'Mengirim ke printer');
-        if(live&&st==='printing')E('Mencetak');}catch(e){}
+    if(!pr){bar.parentNode.classList.remove('ind');bar.style.width='100%';E('Selesai');T(`${ic('qr')}Pindai QR untuk unduh foto`);return;}
+    if(!ord)return end(false,'Pesanan tidak tercatat di server','Belum tercetak');
+    const run=runId,t0=Date.now();let heard=t0;E('Mengirim ke printer');
+    const poll=async()=>{if(run!==runId)return;
+      try{const r=await (await fetch(`api/orders/${ord.code}/print`,{cache:'no-store'})).json();if(run!==runId)return;heard=Date.now();
+        if(r.state==='done')return end(true,`${ic('down')}Ambil di laci bawah`,'Selesai');
+        if(r.state==='error'||r.state==='expired')return end(false,'','Belum tercetak');
+        if(r.state==='queued')E(!r.printer?'Menunggu printer':r.ahead?`Antre, ${r.ahead} foto sebelum kalian`:'Mengirim ke printer');
+        if(r.state==='printing')E('Mencetak');
+        if(r.state==='none'&&Date.now()-t0>180000)return end(false,'Foto belum terkirim ke printer','Belum tercetak');}
+      catch(e){if(Date.now()-heard>60000)return end(false,'Server tidak menjawab','Belum tercetak');}
       setTimeout(poll,2000);};
-    const run=runId;if(pr&&ord)poll();
-    progT=setInterval(()=>{p+=2;
-      if(live){$('#prog').style.width=Math.min(p,92)+'%'; // menunggu laporan printer; foto tak kunjung masuk antrean dalam 3 menit = gagal
-        if(p>=1800&&st==='none')end(`${ic('help')}Foto belum terkirim ke printer. Tunjukkan kode ${ord.code} ke kru WE`,'Belum tercetak');return;}
-      $('#prog').style.width=Math.min(p,100)+'%';
-      if(pr&&p>=14&&p<100)E(known?'Menunggu printer':`Mencetak ${Math.min(N,1+Math.floor((p-14)/86*N))}/${N}`);
-      if(p>=100)end(!pr?`${ic('qr')}Pindai QR untuk unduh foto`:known?`${ic('help')}Printer belum siap. Tunjukkan kode ${ord.code} ke kru WE`:`${ic('down')}Ambil di laci bawah`,known?'Belum tercetak':'Selesai');},200);}
+    poll();}
 }
 /* animasi "AI bekerja" saat foto dipilih (simulasi; lihat catatan di README) */
 async function pickCap(c){if(!c)return;S.cap=c;S.view='danau';S.pick=['danau'];picking=true;go('area');const run=runId;
@@ -1053,7 +1157,7 @@ const payStop=()=>{payClear();$('#qris').classList.remove('on');};
 /* batalkan tagihan Midtrans supaya tidak bisa dibayar setelah tamu pergi. true = ternyata sudah lunas. */
 async function payCancel(o){try{return (await (await fetch(`api/orders/${o.code}/cancel`,{method:'POST',cache:'no-store'})).json()).status==='paid';}catch(e){return false;}}
 async function payAbort(){const o=payGw;payGw=null;payStop();if(o&&await payCancel(o))payDone(o,true);}
-function payEnd(msg){payGw=null;payClear();$('.qm').classList.add('end');$('#qrPay').innerHTML='';$('#qWait').textContent=msg;
+function payEnd(msg){payGw=null;payClear();$('.qm').classList.add('end');$('#qrPay').innerHTML='';$('#qWait').innerHTML=ic('alert')+msg;
   $('#qMeta').textContent=payO?'Pesanan '+payO.code:'';
   $('#qSbx').hidden=$('#qSim').hidden=true;$('#qRetry').hidden=false;}
 async function payDone(o,viaGateway){payGw=null;payStop();
@@ -1069,20 +1173,20 @@ async function payShow(o){let ch=null,err='';payO=o;payClear();$('#qRetry').disa
   $('#qRetry').disabled=false;if(!$('#bayar').classList.contains('active'))return;
   const gw=ch&&ch.provider==='midtrans',tot=o?o.total:PRICES[S.mode];let sec=gw?ch.expires_in:300;
   $('.qm').classList.remove('end');$('#qRetry').hidden=true;$('#qSim').hidden=gw;
-  $('#qAmt').textContent=rp(tot);$('#qWait').textContent='Scan untuk bayar';
+  $('#qAmt').textContent=rp(tot);$('#qWait').textContent='Scan QRIS untuk membayar';
   $('.simtag').textContent=gw?(ch.env==='sandbox'?'Sandbox':''):'Simulasi';$('.simtag').hidden=gw&&ch.env!=='sandbox';
   /* sandbox: QR tidak bisa dibayar aplikasi asli, jadi tampilkan URL gambarnya untuk simulator QRIS Midtrans */
   const qu=gw&&ch.qr_url||'';$('#qSbx').hidden=!qu;$('#qSbxUrl').textContent=$('#qSbxUrl').dataset.u=qu;
-  const meta=()=>{$('#qMeta').textContent=(o?'Pesanan '+o.code+' · ':'')+'berlaku '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');};
+  const meta=()=>{$('#qCount').innerHTML='Selesaikan dalam <b>'+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')+'</b>';$('#qMeta').textContent=o?'Pesanan '+o.code:'';};
   $('#qris').classList.add('on');
-  if(o&&!ch){payEnd('Tagihan gagal dibuat. Ketuk Buat QR baru.');$('#qMeta').textContent=err;return;} // Midtrans menolak: jangan pura-pura lunas
+  if(o&&!ch){payEnd('Pembayaran gagal dibuat. Coba lagi atau hubungi petugas.');$('#qMeta').textContent=err;return;} // Midtrans menolak: jangan pura-pura lunas
   meta();
-  payTick=setInterval(async()=>{if(--sec>0)return meta();const g=payGw;payEnd('QR habis. Ketuk Buat QR baru.');
+  payTick=setInterval(async()=>{if(--sec>0)return meta();const g=payGw;payEnd('QR kedaluwarsa. Coba lagi atau hubungi petugas.');
     if(g&&await payCancel(g))payDone(g,true);},1000);
   if(gw){payGw=o;qrReal($('#qrPay'),ch.qr_string);
     payT=setInterval(async()=>{try{const st=await (await fetch(`api/orders/${o.code}/status`,{cache:'no-store'})).json();
       if(st.status==='paid'){$('#qWait').textContent='Terdeteksi...';payClear();setTimeout(()=>payDone(o,true),800);}
-      else if(['expire','cancel','deny','failure'].includes(st.pay_state))payEnd(st.pay_state==='expire'?'QR habis. Ketuk Buat QR baru.':'QR batal. Ketuk Buat QR baru.');}catch(e){}},3000);
+      else if(['expire','cancel','deny','failure'].includes(st.pay_state))payEnd(st.pay_state==='expire'?'QR kedaluwarsa. Coba lagi atau hubungi petugas.':'Pembayaran gagal. Coba lagi atau hubungi petugas.');}catch(e){}},3000);
     return;}
   qrReal($('#qrPay'),'WE-DUSUN-BAMBU|SIMULASI|'+(o?o.code:'-')+'|'+tot);}
 $('#qSim').onclick=()=>{$('#qSim').hidden=true;$('#qWait').textContent='Terdeteksi...';payClear();setTimeout(()=>payDone(payO),800);};
@@ -1092,10 +1196,72 @@ $('#qSbxUrl').onclick=async e=>{const el=e.currentTarget,u=el.dataset.u;try{awai
 $('#codeGo').onclick=async()=>{const code=$('#codeIn').value.trim().toUpperCase(),er=$('#codeErr');er.textContent='';
   try{const r=await fetch('api/orders/'+encodeURIComponent(code));if(!r.ok)throw 0;location.href='hasil.html?o='+code;}catch(e){er.textContent='Kode tidak ditemukan.';}};
 
+/* ---------- Bantuan Petugas ----------
+   Tombol di setiap layar membuka modal kategori. Modal tidak berpindah layar dan tidak menyentuh sesi, foto, atau tagihan.
+   "Sudah dikirim" baru tampil setelah server menyimpan permintaan; statusnya lalu ditanya tiap 3 detik. */
+const HELP_CATS={screen:['monitor','Layar tidak merespons','Aplikasi macet atau tombol tidak merespons'],
+  payment:['qr','Masalah pembayaran','Sudah bayar tetapi belum lanjut, atau QR kedaluwarsa'],
+  photo:['camera','Masalah foto / AI','Kamera atau hasil foto tidak sesuai'],
+  print:['printer','Masalah cetak','Printer tidak mencetak atau hasil kosong']};
+const HELP={id:0,status:'',cat:'',err:'',busy:false,t:null};
+let BOOTH=Q0.get('booth')||'';
+const helpBusy=()=>$('#help').classList.contains('on')||(HELP.id&&HELP.status!=='done');
+const screenNow=()=>($('.screen.active')||{}).id||'';
+function helpOpen(cat){$('#help').classList.add('on');if(cat&&!HELP.id)return helpSend(cat);hRender();}
+function helpClose(){$('#help').classList.remove('on');if(HELP.status==='done'){clearTimeout(HELP.t);Object.assign(HELP,{id:0,status:'',cat:''});}hRender();}
+function hRender(){const b=$('#hBody'),st=HELP.status,lbl=HELP.id?{waiting:'Menunggu petugas',accepted:'Petugas menuju booth',handling:'Sedang ditangani'}[st]:'';
+  $$('.helpb').forEach(x=>{x.classList.toggle('on',!!lbl);x.lastChild.textContent=lbl||'Bantuan Petugas';});
+  if(HELP.busy)return b.innerHTML=`<div class="hstate"><div class="seal">${ic('headset')}</div><h3>Mengirim...</h3><p>Sebentar ya.</p></div>`;
+  if(HELP.err)return b.innerHTML=`<div class="hstate"><div class="seal err">${ic('alert')}</div><h3>Belum terkirim</h3><p>${esc(HELP.err)}</p>
+    <button class="btn pri wide" data-hcat="${HELP.cat}">${ic('retry')}Coba lagi</button></div>`;
+  if(!HELP.id)return b.innerHTML=`<h3>Butuh bantuan?</h3><p>Pilih kendala yang kamu alami.</p><div class="hcats">${Object.entries(HELP_CATS).map(([k,[i,t,d]])=>
+    `<button data-hcat="${k}">${ic(i)}<span><b>${t}</b><small>${d}</small></span>${ic('right')}</button>`).join('')}</div>`;
+  if(st==='waiting')return b.innerHTML=`<div class="hstate"><div class="seal">${ic('check')}</div><h3>Permintaan bantuan sudah dikirim</h3>
+    <p>Petugas WE akan segera membantu di booth ini. Foto dan pembayaranmu tetap aman.</p><button class="btn pri wide" data-hx>Tutup</button></div>`;
+  if(st==='done')return b.innerHTML=`<div class="hstate"><div class="seal">${ic('check')}</div><h3>Selesai</h3><p>Petugas sudah menandai kendala ini selesai.</p><button class="btn pri wide" data-hx>Tutup</button></div>`;
+  b.innerHTML=`<div class="hstate"><div class="seal">${ic('headset')}</div><h3>Sedang ditangani</h3><p>Petugas sedang menuju ke booth. Mohon tunggu sebentar, ya.</p>
+    <div class="hdots"><i></i><i></i><i></i></div><button class="btn out wide" data-hx>Tutup</button></div>`;}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function helpSend(cat){HELP.cat=cat;HELP.err='';HELP.busy=true;hRender();
+  try{const code=(S.order&&S.order.code)||(payO&&payO.code)||'',j=await api('help',{category:cat,screen:screenNow(),code,booth:BOOTH||undefined});
+    Object.assign(HELP,{id:j.id,status:j.status});helpPoll();}
+  catch(e){HELP.err=/fetch|network/i.test(e.message)?'Server tidak menjawab. Coba lagi, atau panggil kru WE di dekat booth.':e.message;}
+  HELP.busy=false;hRender();}
+function helpPoll(){clearTimeout(HELP.t);if(!HELP.id||HELP.status==='done')return;
+  HELP.t=setTimeout(async()=>{try{const j=await (await fetch('api/help/'+HELP.id,{cache:'no-store'})).json();if(j.status&&j.status!==HELP.status){HELP.status=j.status;hRender();}}catch(e){}helpPoll();},3000);}
+/* tombol bantuan di bawah panel setiap layar, termasuk modal QRIS */
+['.spotfoot .camrow','.area .panel','.pay .sum','.cetak .r','.scanwrap>div','.qm'].forEach(sel=>{const b=document.createElement('button');b.type='button';b.className='helpb';b.dataset.help='';
+  b.innerHTML=ic('headset')+'<span>Bantuan Petugas</span>';$(sel).appendChild(b);});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-help],[data-hcat],[data-hx],#hClose,[data-retry]');if(!t)return;
+  if(t.dataset.retry){if(!S.cap)return;const k=S.cap.id+'|'+S.view;AI.fail.delete(k);AI.job.delete(k);return rArea();} // Coba Lagi untuk AI yang gagal
+  if(t.id==='hClose'||t.dataset.hx!==undefined)return helpClose();
+  if(t.dataset.hcat!==undefined)return HELP.id&&!HELP.err?hRender():helpSend(t.dataset.hcat);
+  helpOpen(t.dataset.help);});
+$('#help').addEventListener('click',e=>{if(e.target.id==='help')helpClose();});
+/* layar error otomatis: dipasang di panel layar yang bermasalah, selalu dengan jalan ke petugas */
+const ERRS={camera:['camera','Kamera tidak terdeteksi','Periksa koneksi kamera. Foto yang sudah ada tetap bisa dipilih.','photo'],
+  print:['printer','Printer bermasalah','Kertas habis atau terjadi gangguan.','print'],
+  ai:['sparkle','Proses AI gagal','Terjadi kendala saat memproses foto. Foto di atas memakai hasil tanpa AI.','photo']};
+function errBox(k,extra){const [i,t,d,cat]=ERRS[k];
+  return `<div class="errbox">${ic(i)}<b>${t}</b><p>${d}${extra?' '+esc(extra):''}</p><div class="eact">${k==='ai'?`<button type="button" class="try" data-retry="ai">${ic('retry')}Coba Lagi</button>`:''}<button type="button" class="call" data-help="${cat}">${ic('headset')}Hubungi Petugas</button></div></div>`;}
+/* kamera: webcam yang gagal dibuka, atau kamera RTSP yang galat atau tidak mengirim frame lebih dari 60 detik */
+
+function rCamErr(){$('#camErr').innerHTML=CAM.down?errBox('camera'):'';$('.spottip').style.display=CAM.down?'none':'';rCaps();}
+async function camCheck(){let down=CAM.state==='demo'&&!!CAM.err;
+  if(CAM.src==='rtsp')try{const j=await (await fetch('api/camera',{cache:'no-store'})).json();down=j.state==='error'||j.frame_age==null||j.frame_age>60;}catch(e){down=true;}
+  if(down!==CAM.down){CAM.down=down;rCamErr();}}
+/* denyut ke server tiap 10 detik. Kiosk yang macet berhenti berdenyut, dan dasbor operator menandainya.
+   Operator bisa memuat ulang kiosk; pesanan lunas yang belum dicetak dipulihkan setelah halaman terbuka lagi. */
+async function beat(){camCheck();
+  try{const j=await api('kiosk/beat',{booth:BOOTH||undefined,screen:screenNow(),code:(S.order&&S.order.code)||''});
+    if(j.reload){try{sessionStorage.setItem('wedb-resume',S.paid&&!S.done&&S.order?S.order.code:'');}catch(e){}location.reload();}}catch(e){}}
+async function resume(){let code='';try{code=sessionStorage.getItem('wedb-resume')||'';sessionStorage.removeItem('wedb-resume');}catch(e){}
+  if(!code)return;try{const o=await (await fetch('api/orders/'+code,{cache:'no-store'})).json();if(o.status==='paid'){S.order=o;S.paid=true;S.done=false;rYes();}}catch(e){}}
+
 /* batas diam 8 menit: setiap sentuhan mengisi ulang. Penghitung di header baru tampil di 60 detik terakhir,
    dan di 20 detik terakhir layar bertanya "Masih di sini?". Habis = kembali ke halaman depan. Layar Cetak punya hitung mundurnya sendiri. */
 addEventListener('pointerdown',()=>{left=IDLE;$('#idle').classList.remove('on');},true);
-setInterval(()=>{const home=$('#cari').classList.contains('active'),printing=$('#cetak').classList.contains('active')||$('#qris').classList.contains('on');
+setInterval(()=>{const home=$('#cari').classList.contains('active'),printing=$('#cetak').classList.contains('active')||$('#qris').classList.contains('on')||helpBusy();
   if(!home&&!printing&&left>0){left--;if(left===0){go('cari');return;}}
   const t=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');$$('[data-timer]').forEach(e=>e.textContent=t);
   $$('.timer').forEach(e=>e.classList.toggle('on',left<=60));
@@ -1125,6 +1291,7 @@ function fit(){const box=$('#fitbox'),vw=box.clientWidth,vh=box.clientHeight,m=M
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>fit());
 new MutationObserver(hydrate).observe($('#stage'),{childList:true,subtree:true});
 addEventListener('resize',fit);fit();wallInit();go(location.hash.slice(1)||'cari');
+resume();camCfg.then(camCheck);beat();setInterval(beat,10000);hRender();
 </script>
 </body>
 </html>
