@@ -1,0 +1,30 @@
+name: we-dusun-bambu-payment
+# Layanan pembayaran cloud. Jalankan di VPS, bukan di server booth:
+#   cd payment && cp .env.example .env && docker compose up -d
+# Domain publik (misalnya pay.photobooth.reddie.id) diarahkan cloudflared ke 127.0.0.1:4015.
+services:
+  pay:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    command: ["python", "-u", "/app/server.py"]
+    env_file: .env
+    environment:
+      TZ: Asia/Jakarta
+    ports:
+      - "127.0.0.1:4015:8100"
+    volumes:
+      - ./server.py:/app/server.py:ro
+      - we-dusun-bambu-payment-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8100/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  we-dusun-bambu-payment-data:

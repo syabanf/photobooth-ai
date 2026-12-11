@@ -3,7 +3,7 @@
  "info": {
   "title": "WE Photo Studio Dusun Bambu API",
   "version": "1.0.0",
-  "description": "Backend photobooth: pesanan, pembayaran QRIS Midtrans, admin pembayaran, bantuan petugas, printer DNP, kamera RTSP, dan AI penyatu foto. Endpoint admin memakai header X-Admin-Pin (8 PIN salah dalam 5 menit = 429). Agen kamera dan printer memakai header X-Camera-Token."
+  "description": "Backend photobooth: pesanan, pembayaran QRIS Midtrans lewat layanan pembayaran cloud, admin pembayaran, bantuan petugas, printer DNP, kamera RTSP, dan AI penyatu foto. Endpoint admin memakai header X-Admin-Pin (8 PIN salah dalam 5 menit = 429). Agen kamera dan printer memakai header X-Camera-Token."
  },
  "servers": [
   {
@@ -20,9 +20,6 @@
   },
   {
    "name": "Pembayaran"
-  },
-  {
-   "name": "Webhook"
   },
   {
    "name": "Bantuan"
@@ -245,7 +242,7 @@
      "Pembayaran"
     ],
     "summary": "Buat tagihan QRIS",
-    "description": "Mode Midtrans: membuat QRIS lewat Core API (`/v2/charge`, acquirer gopay). QR lama yang masih menunggu dibatalkan dulu. Mode simulasi: `{provider: simulasi}`.",
+    "description": "Mode Midtrans: membuat QRIS lewat layanan pembayaran cloud, yang meneruskannya ke Core API (`/v2/charge`, acquirer gopay). QR lama yang masih menunggu dibatalkan dulu. Mode simulasi: `{provider: simulasi}`.",
     "security": [],
     "parameters": [
      {
@@ -279,6 +276,9 @@
      },
      "502": {
       "$ref": "#/components/responses/E502"
+     },
+     "503": {
+      "$ref": "#/components/responses/E503"
      }
     }
    }
@@ -552,58 +552,6 @@
      },
      "404": {
       "$ref": "#/components/responses/E404"
-     }
-    }
-   }
-  },
-  "/api/payment/notify": {
-   "post": {
-    "tags": [
-     "Webhook"
-    ],
-    "summary": "Notifikasi pembayaran Midtrans",
-    "description": "Tempel alamat ini di dashboard Midtrans (Settings, Configuration, Payment Notification URL), atau isi URL webhook per tagihan. Tanda tangan salah dijawab 403. Status diambil dari Get Status; bila gagal dijawab 502 supaya Midtrans mengirim ulang. order_id yang tidak dikenal dijawab 200.",
-    "security": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/MidtransNotification"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Berhasil",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
-          },
-          "status": {
-           "type": "string"
-          },
-          "pay_state": {
-           "type": "string"
-          },
-          "message": {
-           "type": "string"
-          }
-         }
-        }
-       }
-      }
-     },
-     "403": {
-      "$ref": "#/components/responses/E403"
-     },
-     "502": {
-      "$ref": "#/components/responses/E502"
      }
     }
    }
@@ -1246,8 +1194,8 @@
     "tags": [
      "Pengaturan pembayaran"
     ],
-    "summary": "Baca pengaturan Midtrans",
-    "description": "Key tidak pernah dikirim, hanya empat karakter terakhir server key.",
+    "summary": "Baca pengaturan pembayaran",
+    "description": "Mode, lingkungan, dan status layanan pembayaran cloud. Kunci tidak pernah sampai ke server booth, hanya empat karakter terakhir server key.",
     "security": [
      {
       "AdminPin": []
@@ -1278,8 +1226,8 @@
     "tags": [
      "Pengaturan pembayaran"
     ],
-    "summary": "Simpan pengaturan Midtrans",
-    "description": "Hanya bidang yang dikirim yang berubah; `null` menghapus key. Server key `SB-Mid-server-` = sandbox, `Mid-server-` = production. Tanpa server key = simulasi.",
+    "summary": "Simpan batas bayar",
+    "description": "Hanya masa berlaku QR. Server key, signature key, dan alamat webhook diatur di `payment/.env` layanan cloud.",
     "security": [
      {
       "AdminPin": []
@@ -1292,33 +1240,15 @@
        "schema": {
         "type": "object",
         "properties": {
-         "server_key": {
-          "type": [
-           "string",
-           "null"
-          ],
-          "pattern": "^(SB-)?Mid-server-[A-Za-z0-9_-]{8,}$"
-         },
-         "signature_key": {
-          "type": [
-           "string",
-           "null"
-          ]
-         },
          "expiry": {
           "type": "integer",
           "minimum": 5,
           "maximum": 60
-         },
-         "notify_url": {
-          "type": "string",
-          "description": "https dengan domain publik, atau kosong"
          }
         }
        },
        "example": {
-        "server_key": "SB-Mid-server-xxxxxxxx",
-        "expiry": 15
+        "expiry": 5
        }
       }
      }
@@ -1353,8 +1283,8 @@
     "tags": [
      "Pengaturan pembayaran"
     ],
-    "summary": "Kembali ke nilai .env",
-    "description": "Menghapus data/payment.json.",
+    "summary": "Kembali ke nilai bawaan",
+    "description": "Menghapus data/payment.json; batas bayar kembali 5 menit.",
     "security": [
      {
       "AdminPin": []
@@ -1387,8 +1317,8 @@
     "tags": [
      "Pengaturan pembayaran"
     ],
-    "summary": "Uji server key",
-    "description": "Menanyakan order acak ke Midtrans: 404 berarti key diterima, 401 ditolak.",
+    "summary": "Uji layanan pembayaran cloud",
+    "description": "Layanan cloud menanyakan order acak ke Midtrans: 404 berarti server key diterima, 401 ditolak. Token salah dilaporkan sebagai `ok: false`.",
     "security": [
      {
       "AdminPin": []
@@ -1410,9 +1340,6 @@
      },
      "401": {
       "$ref": "#/components/responses/E401"
-     },
-     "502": {
-      "$ref": "#/components/responses/E502"
      }
     }
    }
@@ -2760,6 +2687,7 @@
    },
    "PaymentSettings": {
     "type": "object",
+    "description": "Kunci Midtrans hanya ada di layanan pembayaran cloud; bidang kunci dibaca dari sana.",
     "properties": {
      "mode": {
       "type": "string",
@@ -2775,7 +2703,19 @@
        "production"
       ]
      },
-     "has_server_key": {
+     "ready": {
+      "type": "boolean",
+      "description": "Layanan cloud menjawab dan punya server key"
+     },
+     "expiry": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 60
+     },
+     "cloud_url": {
+      "type": "string"
+     },
+     "cloud_ok": {
       "type": "boolean"
      },
      "key_hint": {
@@ -2785,13 +2725,9 @@
      "has_signature_key": {
       "type": "boolean"
      },
-     "expiry": {
-      "type": "integer",
-      "minimum": 5,
-      "maximum": 60
-     },
      "notify_url": {
-      "type": "string"
+      "type": "string",
+      "description": "Alamat webhook layanan cloud (PUBLIC_URL/notify)"
      },
      "source": {
       "type": "string",
@@ -2827,35 +2763,6 @@
      },
      "code": {
       "type": "string"
-     }
-    }
-   },
-   "MidtransNotification": {
-    "type": "object",
-    "description": "Dikirim Midtrans. Hanya bidang yang dipakai server yang dicantumkan.",
-    "required": [
-     "order_id",
-     "status_code",
-     "gross_amount",
-     "signature_key"
-    ],
-    "properties": {
-     "order_id": {
-      "type": "string"
-     },
-     "status_code": {
-      "type": "string"
-     },
-     "gross_amount": {
-      "type": "string",
-      "example": "25000.00"
-     },
-     "transaction_status": {
-      "type": "string"
-     },
-     "signature_key": {
-      "type": "string",
-      "description": "SHA512(order_id + status_code + gross_amount + Signature Secret Key, atau server key bila kosong)"
      }
     }
    },
@@ -3280,7 +3187,7 @@
     }
    },
    "E503": {
-    "description": "Fitur belum dikonfigurasi di .env",
+    "description": "Fitur belum dikonfigurasi di .env, atau layanan pembayaran cloud tidak bisa dihubungi",
     "content": {
      "application/json": {
       "schema": {

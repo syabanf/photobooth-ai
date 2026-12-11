@@ -63,7 +63,7 @@ input:focus,select:focus{outline:0;border-color:var(--moss)}
 .btn.ghost{background:#fff;color:var(--navy);border:2px solid var(--line);box-shadow:none}
 .keyst{font-size:14px;margin:4px 0 10px}
 .badge{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--sand);color:var(--navy);margin-right:6px}
-.badge.ok{background:#EEF6EE;color:var(--moss-d)}.badge.warn{background:#FDF3E7;color:#A85A12}
+.badge.ok{background:#EEF6EE;color:var(--moss-d)}.badge.warn{background:#FDF3E7;color:#A85A12}.badge.err{background:#FBEAEA;color:#B23B37}
 .hookurl{display:flex;gap:8px;align-items:center;margin-top:4px}.hookurl code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;background:var(--sand);padding:8px 12px;border-radius:10px}
 .warnbox{margin-top:12px;padding:10px 14px;border-radius:12px;background:#FDF3E7;color:#A85A12;font-size:13px;font-weight:500}
 .sect{margin-top:34px}
@@ -159,42 +159,33 @@ ol li{margin-top:6px}
     </div>
 
     <h1 class="sect">Pembayaran</h1>
-    <p class="sub">Kiosk menagih lewat QRIS Midtrans. Tanpa server key, kiosk memakai QR simulasi dengan tombol "Simulasi bayar". <b id="paySrc"></b></p>
+    <p class="sub">Kiosk menagih lewat QRIS Midtrans melalui layanan pembayaran cloud. Tanpa <span class="url">PAY_CLOUD_URL</span> dan <span class="url">PAY_CLOUD_TOKEN</span> di .env, kiosk memakai QR simulasi dengan tombol "Simulasi bayar".</p>
     <div class="cols">
       <form class="card" id="payForm">
-        <h2>Server key Midtrans</h2>
-        <p class="hint">Server ini membuat QR lewat Midtrans dan mengecek pembayarannya tiap 3 detik selama QR menunggu. Key sandbox (<span class="url">SB-Mid-server-</span>) untuk uji coba, key production (<span class="url">Mid-server-</span>) untuk uang sungguhan. Mode mengikuti key yang terpasang.</p>
+        <h2>Layanan pembayaran cloud</h2>
+        <p class="hint">Server key Midtrans hanya disimpan di layanan cloud (<span class="url">payment/.env</span> di VPS). Server booth ini membuat QR lewat layanan itu dan mengecek pembayarannya tiap 3 detik selama QR menunggu. Mode sandbox atau production mengikuti server key di cloud.</p>
         <p class="keyst" id="keySt"></p>
         <p class="warnbox" id="prodWarn" hidden>Key production menagih uang sungguhan dari pengunjung. Uji dulu dengan key sandbox.</p>
-        <label for="skey">Server key baru <small>dashboard Midtrans: Settings &gt; Access Keys</small></label>
-        <input id="skey" type="password" class="url" autocomplete="off" spellcheck="false" placeholder="SB-Mid-server-xxxxxxxx">
-        <p class="hint">Disimpan di server ini (data/payment.json, mode 600) dan tidak pernah tampil lagi, hanya empat karakter terakhirnya.</p>
         <label for="pexp">Batas bayar <small>menit, 5 sampai 60</small></label>
         <input id="pexp" type="number" min="5" max="60" style="max-width:120px">
-        <div class="acts"><button class="btn" id="paySave">Simpan</button><button type="button" class="btn ghost" id="payTest">Uji kunci</button><button type="button" class="btn ghost" id="keyDel">Hapus key</button><button type="button" class="btn ghost" id="payReset" hidden>Pakai bawaan .env</button><span class="msg" id="payMsg"></span></div>
+        <div class="acts"><button class="btn" id="paySave">Simpan</button><button type="button" class="btn ghost" id="payTest">Uji layanan</button><button type="button" class="btn ghost" id="payReset" hidden>Pakai bawaan</button><span class="msg" id="payMsg"></span></div>
       </form>
 
-      <form class="card" id="hookForm">
+      <div class="card">
         <h2>Notifikasi pembayaran (webhook)</h2>
-        <p class="hint">Midtrans memberi tahu server begitu QR dibayar. Tanpa webhook, server tetap mengecek ke Midtrans tiap 3 detik selama kiosk menunggu, dan tiap menit untuk pesanan yang ditinggal.</p>
+        <p class="hint">Midtrans memberi tahu layanan cloud begitu QR dibayar, dan server booth mengambil kabar itu tiap 5 detik. Tanpa webhook, server booth tetap mengecek tiap 3 detik selama kiosk menunggu, dan tiap menit untuk pesanan yang ditinggal.</p>
         <label>Payment Notification URL</label>
-        <p class="hookurl"><code class="url" id="hookUrl"></code><button type="button" class="btn ghost sm" id="hookCopy">Salin</button></p>
-        <p class="hint">Tempel di dashboard Midtrans: Settings, Configuration, Payment Notification URL. Midtrans hanya memanggil alamat HTTPS publik di port 443, jadi ganti bagian depannya dengan domain publik server ini (domain atau tunnel).</p>
-        <label for="notifyUrl">URL webhook per tagihan <small>opsional, menggantikan URL di dashboard</small></label>
-        <input id="notifyUrl" type="url" class="url" autocomplete="off" spellcheck="false">
-        <p class="hint">Isi bila beberapa server berbagi satu akun Midtrans. Server mengirimnya di setiap tagihan (header X-Override-Notification).</p>
-        <label for="sigkey">Signature secret key <small>opsional, Settings &gt; Access Keys</small></label>
+        <p class="hookurl"><code class="url" id="hookUrl"></code></p>
+        <p class="hint">Layanan cloud mengirim alamat ini di setiap tagihan (header X-Override-Notification), jadi dashboard Midtrans tidak perlu diubah. Atur lewat <span class="url">PUBLIC_URL</span> di <span class="url">payment/.env</span>.</p>
+        <label>Signature secret key</label>
         <p class="keyst" id="sigSt"></p>
-        <input id="sigkey" type="password" class="url" autocomplete="off" spellcheck="false">
-        <p class="hint">Sejak 28 Oktober 2026 Midtrans menandatangani notifikasi dengan key ini. Nilainya sama dengan server key sampai salah satunya dibuat ulang, jadi selama kosong, server memeriksa dengan server key.</p>
-        <div class="acts"><button class="btn" id="hookSave">Simpan</button><button type="button" class="btn ghost" id="sigDel" hidden>Hapus signature key</button><span class="msg" id="hookMsg"></span></div>
-      </form>
+      </div>
     </div>
     <div class="card">
       <h2>Uji coba sandbox</h2>
       <ol>
         <li>Buat akun di dashboard.sandbox.midtrans.com, lalu buka Settings, Access Keys.</li>
-        <li>Tempel server key (diawali <span class="url">SB-Mid-server-</span>) di kartu Server key Midtrans, Simpan, lalu tekan Uji kunci.</li>
+        <li>Isi server key (diawali <span class="url">SB-Mid-server-</span>) di <span class="url">payment/.env</span> layanan cloud, jalankan ulang layanannya, lalu tekan Uji layanan di atas.</li>
         <li>Di kiosk, pilih Cetak 4R atau Softcopy saja, lalu tekan Bayar. QR Midtrans muncul dengan tanda Sandbox dan alamat gambar QR di bawahnya.</li>
         <li>QR sandbox tidak bisa dibayar aplikasi asli. Ketuk alamat itu untuk menyalin (atau "Salin URL QR" di Dasbor operator), tempel di simulator QRIS sandbox, lalu bayar.</li>
         <li>Kiosk mendeteksi pelunasan dalam beberapa detik. QR yang habis waktunya menampilkan "QR habis" dan tombol untuk membuat QR baru.</li>
@@ -247,7 +238,7 @@ $('#form').addEventListener('submit',async e=>{e.preventDefault();const b=$('#sa
     fill(j.settings);say('Tersimpan. Agen kamera memakai pengaturan baru dalam beberapa detik.','ok');poll();}
   catch(err){say(err.message,'err');}b.disabled=false;});
 
-/* pembayaran: simulasi atau Midtrans QRIS. Server key tidak pernah dikirim balik utuh; kolom kosong = kunci lama dipakai */
+/* pembayaran: simulasi atau QRIS Midtrans lewat layanan cloud. Server key tidak pernah sampai ke server booth */
 const pcall=async(p,body)=>{const r=await fetch('api/payment/'+p,{method:body?'POST':'GET',cache:'no-store',
   headers:{'X-Admin-Pin':PIN,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   let j={};try{j=await r.json();}catch(e){}
@@ -258,28 +249,23 @@ async function evLoad(){try{const j=await pcall('events');$('#events').innerHTML
   catch(e){$('#events').innerHTML=`<p class="hint">${e.message}</p>`;}}
 $('#evLoad').addEventListener('click',evLoad);
 const say2=(id,t,cls)=>{const m=$(id);m.textContent=t;m.className='msg '+(cls||'');};
-const psay=(t,cls)=>say2('#payMsg',t,cls),hsay=(t,cls)=>say2('#hookMsg',t,cls);
-function pfill(s){const k=s.has_server_key;
-  $('#keySt').innerHTML=k?`<b class="badge ${s.env==='production'?'warn':'ok'}">${s.env==='production'?'Production':'Sandbox'}</b> Key ${s.key_hint} terpasang. Kiosk menagih lewat QRIS Midtrans.`:'<b class="badge">Belum dipasang</b> Kiosk memakai QR simulasi.';
-  $('#prodWarn').hidden=s.env!=='production'||!k;$('#payTest').hidden=$('#keyDel').hidden=!k;$('#paySave').textContent=k?'Simpan':'Pasang key';
-  $('#skey').value='';$('#pexp').value=s.expiry;$('#payReset').hidden=s.source!=='admin';
-  $('#hookForm').hidden=!k;$('#hookUrl').textContent=location.origin+'/api/payment/notify';$('#notifyUrl').value=s.notify_url||'';
-  $('#sigSt').innerHTML=s.has_signature_key?'<b class="badge ok">Terpasang</b> Notifikasi diperiksa dengan signature secret key.':'<b class="badge">Belum diisi</b> Notifikasi diperiksa dengan server key.';
-  $('#sigkey').value='';$('#sigDel').hidden=!s.has_signature_key;
-  $('#paySrc').textContent=s.source==='admin'?'Memakai pengaturan yang disimpan di halaman ini.':'Memakai nilai bawaan dari .env.';}
+const psay=(t,cls)=>say2('#payMsg',t,cls);
+function pfill(s){const k=s.ready,esc=t=>String(t||'').replace(/[<>&]/g,'');
+  $('#keySt').innerHTML=s.mode!=='midtrans'?'<b class="badge">Belum disambungkan</b> Kiosk memakai QR simulasi.'
+    :!s.cloud_ok?`<b class="badge err">Tidak terhubung</b> Layanan di <span class="url">${esc(s.cloud_url)}</span> tidak menjawab atau menolak token.`
+    :k?`<b class="badge ${s.env==='production'?'warn':'ok'}">${s.env==='production'?'Production':'Sandbox'}</b> Key ${esc(s.key_hint)} di <span class="url">${esc(s.cloud_url)}</span>. Kiosk menagih lewat QRIS Midtrans.`
+    :`<b class="badge err">Key kosong</b> Layanan cloud belum punya MIDTRANS_SERVER_KEY.`;
+  $('#prodWarn').hidden=s.env!=='production'||!k;$('#payTest').hidden=s.mode!=='midtrans';
+  $('#pexp').value=s.expiry;$('#payReset').hidden=s.source!=='admin';
+  $('#hookUrl').textContent=s.notify_url||'PUBLIC_URL belum diisi di layanan cloud';
+  $('#sigSt').innerHTML=s.has_signature_key?'<b class="badge ok">Terpasang</b> Layanan cloud memeriksa notifikasi dengan signature secret key.':'<b class="badge">Belum diisi</b> Layanan cloud memeriksa notifikasi dengan server key.';}
 const psave=async(body,ok,sayFn)=>{try{const j=await pcall('settings',body);pfill(j.settings);sayFn(ok(j.settings),'ok');}catch(err){sayFn(err.message,'err');}};
-$('#payForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#paySave'),key=$('#skey').value.trim(),body={expiry:+$('#pexp').value};
-  if(key)body.server_key=key;b.disabled=true;psay('Menyimpan...');
-  await psave(body,s=>key?`Server key ${s.env} disimpan. Tekan Uji kunci untuk memastikan Midtrans menerimanya.`:'Tersimpan.',psay);b.disabled=false;});
-$('#keyDel').addEventListener('click',()=>{if(confirm('Hapus server key? Kiosk kembali memakai QR simulasi.'))psave({server_key:null},()=>'Server key dihapus. Kiosk memakai QR simulasi.',psay);});
-$('#hookForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#hookSave'),sig=$('#sigkey').value.trim(),body={notify_url:$('#notifyUrl').value.trim()};
-  if(sig)body.signature_key=sig;b.disabled=true;hsay('Menyimpan...');await psave(body,()=>sig?'Signature secret key disimpan.':'Tersimpan.',hsay);b.disabled=false;});
-$('#sigDel').addEventListener('click',()=>{if(confirm('Hapus signature secret key? Notifikasi diperiksa dengan server key lagi.'))psave({signature_key:null},()=>'Signature key dihapus.',hsay);});
-$('#hookCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#hookUrl').textContent);hsay('Alamat disalin.','ok');}catch(e){hsay('Salin manual: pilih alamat di atas.','err');}});
-$('#payReset').addEventListener('click',async()=>{if(!confirm('Hapus pengaturan yang disimpan di sini dan pakai nilai bawaan dari .env?'))return;
-  try{const j=await pcall('reset',{});pfill(j.settings);psay('Kembali ke nilai bawaan .env.','ok');}catch(err){psay(err.message,'err');}});
-$('#payTest').addEventListener('click',async()=>{const b=$('#payTest');b.disabled=true;psay('Menghubungi Midtrans...');
-  try{const j=await pcall('test',{});psay(j.message,j.ok?'ok':'err');}catch(err){psay(err.message,'err');}b.disabled=false;});
+$('#payForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#paySave');b.disabled=true;psay('Menyimpan...');
+  await psave({expiry:+$('#pexp').value},()=>'Tersimpan.',psay);b.disabled=false;});
+$('#payReset').addEventListener('click',async()=>{if(!confirm('Kembalikan batas bayar ke 5 menit?'))return;
+  try{const j=await pcall('reset',{});pfill(j.settings);psay('Kembali ke nilai bawaan.','ok');}catch(err){psay(err.message,'err');}});
+$('#payTest').addEventListener('click',async()=>{const b=$('#payTest');b.disabled=true;psay('Menghubungi layanan cloud...');
+  try{const j=await pcall('test',{});psay(j.message,j.ok?'ok':'err');pcall('settings').then(p=>pfill(p.settings));}catch(err){psay(err.message,'err');}b.disabled=false;});
 
 /* orientasi tampilan kiosk: tersimpan di perangkat ini, dibaca halaman kiosk */
 const MODE_HINT={'':'Mengikuti bentuk layar: layar berdiri memakai tata letak potret, layar mendatar memakai lanskap.',landscape:'Selalu tata letak lanskap (1280 x 800), apa pun bentuk layarnya.',portrait:'Selalu tata letak potret (800 x 1280), apa pun bentuk layarnya.'};
