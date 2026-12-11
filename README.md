@@ -43,6 +43,14 @@
 - Sumber "Kamera kiosk" mengembalikan cara lama: webcam perangkat lewat browser.
 - `GET /api/captures` terbuka tanpa login karena halaman kiosk membutuhkannya. Siapa pun yang tahu alamatnya bisa melihat frame antrean terbaru.
 
+## Kamera Canon EOS 200D II lewat USB (Mac)
+- Agen kamera hanya membaca RTSP. `scripts/canon-rtsp.sh` mengubah kamera USB di Mac menjadi `rtsp://127.0.0.1:8554/canon` dengan MediaMTX dan ffmpeg (encode H.264 VideoToolbox, keyframe tiap detik). Pasang dulu: `brew install ffmpeg mediamtx`.
+- Booth memakai EOS Webcam Utility dari situs Canon lewat USB. Pasang aplikasinya dan izinkan extension kameranya di System Settings > General > Login Items & Extensions. Capture card HDMI UVC lewat Mini HDMI juga bisa dipakai. Pakai dummy battery DR-E18 + adaptor AC-E6N dan matikan Auto power off di menu kamera.
+- `scripts/canon-rtsp.sh daftar` menampilkan kamera yang terbaca macOS. Skrip memilih perangkat pertama yang namanya memuat Canon, EOS, Cam Link, capture, USB video, atau HDMI. Nama lain: `KAMERA="Nama Perangkat"`. Skrip memakai mode terbesar yang didukung kamera (EOS Webcam Utility gratis: 1280x720 30 fps); ganti dengan `UKURAN=1280x720 FPS=30`.
+- `scripts/canon-rtsp.sh` jalan di Terminal. `scripts/canon-rtsp.sh pasang` memasangnya sebagai LaunchAgent (log di `~/Library/Logs/we-photobooth-canon.log`), `lepas` mencabutnya. Jalankan `pasang` lagi bila nama kamera berubah.
+- macOS meminta izin kamera saat pertama kali ffmpeg membuka kamera. Jalankan skrip sekali di Terminal dan izinkan, lalu cek System Settings > Privacy & Security > Camera bila LaunchAgent tidak mendapat gambar.
+- Di `/pengaturan.html` pilih "Kamera RTSP" dan isi `rtsp://127.0.0.1:8554/canon`. Alamat ini hanya bisa dijangkau dari Mac itu sendiri, jadi agen kamera harus jalan di host (`scripts/install-cam-agent.sh`), bukan di container.
+
 ## Tampilan live dan simulasi
 - Halaman kiosk (`/`) tampil dalam mode live: tanpa bilah "Peta layar". Tambahkan `?tinjau` untuk memunculkan bilah itu dan tombol potret/lanskap.
 - Pembayaran: tombol Bayar di layar bayar membuat pesanan tanpa area (`areas: []`), lalu menampilkan QRIS dari penyedia yang aktif (lihat "Pesanan dan pembayaran"). Area tercatat di pesanan saat foto final diunggah dari layar Cetak.
