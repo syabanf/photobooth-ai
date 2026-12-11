@@ -118,22 +118,25 @@ PRICE_STEPS = [25000, 45000, 60000, 75000]
 PRICE_EXTRA = 15000
 FRAME_PRICE = 25000
 
-PROMPT_VERSION = "v3-latar-terkunci"
+PROMPT_VERSION = "v4-pose-baru"
+# Dari foto antrean hanya wajah dan penampilan yang dipakai. AI menata ulang pose supaya orangnya tampak
+# berdiri di lokasi itu. Draf bisa berisi orang dari beberapa jepretan berbeda (gabung foto di kiosk).
 PROMPT = (
-    "This is a rough composite: people photographed elsewhere have been pasted in front of a real "
-    "location photo. Turn it into one natural, photorealistic photograph taken at that location. "
-    "Relight the people so the direction, colour and softness of light match the scene, add natural "
-    "contact shadows and ambient occlusion, and clean up the cut-out edges and hair. "
-    "The final image must be crisp and tack sharp, with rich punchy contrast, deep blacks, clean "
-    "highlights and clear micro-detail in faces, hair, fabric and foliage. Keep the background in "
-    "focus. Avoid haze, softness, blur, flat or washed-out tones. "
-    "Do not change who the people are: keep every face, expression, skin tone, hairstyle, hijab, "
-    "clothing, pose, number of people and their position in the frame exactly as given. "
-    "The background is a real photograph and must stay exactly as it is: do not redraw, replace, "
-    "move, restyle or invent any part of it. Same buildings, plants, water, sky, signage and "
-    "lettering, in the same place and at the same size. Only the people and their immediate edges "
-    "may change. "
-    "Do not add people, text, logos, watermarks or borders. Location: {area}, Dusun Bambu, Indonesia."
+    "This is a rough draft: people photographed in front of a plain wall, sometimes taken from several "
+    "separate photos, have been pasted in front of a real location photo. Create one natural, photorealistic "
+    "souvenir photograph of these same people visiting that location together. "
+    "Keep each person's identity exactly: the same face, facial features, expression, skin tone, age, "
+    "hairstyle, hijab, glasses and clothing. Keep the same number of people; do not add or remove anyone. "
+    "Their pose, body position and framing are only a rough guide and should change: show them standing "
+    "naturally in the scene as one group posing for the camera, close together like friends or family, "
+    "with their feet on the ground or path, at the correct size and perspective for where they stand. "
+    "Show them from the knees or feet up when the scene allows. Light them like the scene: same direction, "
+    "colour and softness of light, with contact shadows on the ground. "
+    "The final image must be crisp and tack sharp, with rich contrast and clear detail in faces, hair, fabric "
+    "and foliage. Keep the background in focus. "
+    "The background is a real place and must stay recognisable: keep the same buildings, plants, water, sky, "
+    "signage and lettering in the same place; the people may stand in front of part of it. "
+    "Do not add text, logos, watermarks or borders. Location: {area}, Dusun Bambu, Indonesia."
 )
 
 for d in (AI_DIR, ORDER_DIR, CAP_DIR):

@@ -116,6 +116,12 @@
 - Batas: nginx menerima paling banyak 20 permintaan per menit per IP (lonjakan 10) untuk `POST /api/orders`, `/charge`, dan `/pay`. Lewat dari itu dijawab 429 dengan pesan JSON. Di server produksi IP diambil dari header `CF-Connecting-IP` Cloudflare.
 - Endpoint: `POST /api/orders`, `GET /api/orders/<kode>`, `POST /api/orders/<kode>/charge`, `GET /api/orders/<kode>/status`, `POST /api/orders/<kode>/cancel`, `POST /api/orders/<kode>/pay` (hanya simulasi), `POST /api/payment/notify`, `POST /api/orders/<kode>/photos`, `GET /api/orders/<kode>/photo/<area>.jpg`.
 
+## Gabung foto dan pose AI
+
+- Di layar Cari foto, tombol "Tambah foto" di kartu sorotan memasukkan foto yang sedang tampil ke grup (maks. 4). Foto di grup diberi garis biru di dinding dan tampil sebagai gambar kecil di bawah tombol Bayar; ketuk tanda silang untuk melepasnya.
+- Dengan dua foto atau lebih, tombol "Ini kami!" menjadi "Gabung N foto". Kiosk memotong orang dari tiap foto, menyusunnya berdampingan dalam satu potongan, lalu memakai potongan itu seperti jepretan biasa untuk pratinjau, AI, dan pesanan.
+- Prompt AI (`PROMPT_VERSION` `v4-pose-baru` di `api/server.py`) hanya mempertahankan wajah, rambut, hijab, dan pakaian. AI menata ulang pose supaya semua orang berdiri bersama di lokasi latar, dengan ukuran dan bayangan yang sesuai. Hasil AI dipakai utuh; kiosk tidak lagi menempelkan latar asli lewat mask potongan, karena pose baru tidak cocok dengan potongan lama. Akibatnya bagian latar bisa sedikit berbeda dari foto aslinya.
+
 ## Bantuan Petugas dan pemulihan
 Mengikuti dokumen "Staff Assistance & Error Recovery" dan "UI/UX Specification v1.1" (11 Desember 2026). Cabang Photobooth Biasa (4 jepretan dengan countdown) tidak dibuat: kiosk tetap memakai foto antrean RTSP, pencarian foto, dan "Ini kami!".
 - Tombol "Bantuan Petugas" (ikon headset, abu muda) ada di setiap layar kiosk dan di modal QRIS. Tamu memilih satu dari empat kendala: layar tidak merespons, pembayaran, foto/AI, cetak.
